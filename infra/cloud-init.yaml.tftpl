@@ -1,0 +1,56 @@
+#cloud-config
+# OCI-DEMO Control Plane — VM Bootstrap (Phase 1: system packages only)
+# The setup script handles code deployment + Docker build via SSH after VM is ready.
+# Logs: /var/log/cloud-init-output.log
+
+package_update: true
+
+packages:
+  - git
+  - jq
+  - curl
+  - unzip
+
+runcmd:
+  # --- 0. Disable firewalld to prevent Docker iptables conflicts (KB-069/KB-102) ---
+  # OCI NSGs handle perimeter security; firewalld reloads can flush Docker's iptables
+  # rules and break SSH connectivity after cloud-init completes.
+  - systemctl disable --now firewalld 2>/dev/null || true
+
+  # --- 1. Install Docker CE ---
+  - echo ">>> [1/3] Installing Docker CE..."
+  - dnf config-manager --add-repo https://download.docker.com/linux/centos/docker-ce.repo
+  - dnf install -y docker-ce docker-ce-cli containerd.io docker-compose-plugin
+  - systemctl enable --now docker
+  - usermod -aG docker opc
+
+  # --- 2. Install OCI CLI for instance principal operations ---
+  - echo ">>> [2/3] Installing OCI CLI..."
+  - |
+    dnf install -y python3-pip
+    pip3 install oci-cli 2>/dev/null
+
+  # --- 3. Configure Management Agent (if key provided via Cloud Agent plugin) ---
+  - echo ">>> [3/3] Configuring Management Agent..."
+  - |
+    MGMT_KEY="${mgmt_agent_install_key}"
+    if [ -n "$${MGMT_KEY}" ]; then
+      for i in $(seq 1 30); do [ -d "/opt/oracle/mgmt_agent" ] && break; sleep 10; done
+      mkdir -p /opt/oracle/mgmt_agent/
+      printf 'ManagementAgentInstallKey = %s\nService.plugin.logan.download=true\nService.plugin.opsiHost.download=true\nService.plugin.appmgmt.download=true\n' "$${MGMT_KEY}" > /opt/oracle/mgmt_agent/agent.rsp
+      if [ -f "/opt/oracle/mgmt_agent/agent_inst/bin/setup.sh" ]; then
+        /opt/oracle/mgmt_agent/agent_inst/bin/setup.sh opts=/opt/oracle/mgmt_agent/agent.rsp
+      else
+        cp /opt/oracle/mgmt_agent/agent.rsp /opt/oracle/mgmt_agent/input.rsp
+      fi
+    fi
+
+  # --- Done (Phase 1) ---
+  - |
+    if command -v docker >/dev/null 2>&1 && systemctl is-active --quiet docker; then
+      echo ">>> Cloud-init Phase 1 complete. Docker ready. Waiting for code deployment via SSH."
+      touch /tmp/cloud-init-phase1-complete
+    else
+      echo ">>> Cloud-init Phase 1 FAILED — Docker not installed. Check internet connectivity and route tables."
+      echo "    Ensure the public subnet has a route to the Internet Gateway (0.0.0.0/0 → IGW)."
+    fi

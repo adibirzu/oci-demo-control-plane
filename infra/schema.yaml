@@ -1,0 +1,103 @@
+title: "OCI Demo Control Plane"
+description: "Deploys the Management/Control Plane for the OCI Demo Environment."
+schemaVersion: 1.1.0
+variableGroups:
+  - title: "Basic Information"
+    variables:
+      - ${tenancy_ocid}
+      - ${region}
+      - ${compartment_id}
+      - ${image_url}
+  - title: "Networking"
+    variables:
+      - ${vcn_id}
+      - ${subnet_id}
+      - ${availability_domain_number}
+  - title: "Auth Scope"
+    variables:
+      - ${network_compartment_id}
+      - ${security_compartment_id}
+      - ${observability_compartment_id}
+      - ${database_compartment_id}
+      - ${cyberrange_compartment_id}
+      - ${enable_tenancy_wide_policy}
+
+variables:
+  tenancy_ocid:
+    type: string
+    title: Tenancy OCID
+    description: The OCID of the tenancy.
+    required: true
+
+  region:
+    type: string
+    title: Region
+    description: The OCI region (e.g., us-ashburn-1).
+    required: true
+
+  compartment_id:
+    type: oci:identity:compartment:id
+    title: Compartment
+    description: The compartment where resources will be created.
+    required: true
+
+  image_url:
+    type: string
+    title: Control Plane Image URL
+    description: Full path to the container image in OCIR (e.g., region.ocir.io/tenancy/repo:tag).
+    required: true
+
+  vcn_id:
+    type: oci:core:vcn:id
+    title: Existing VCN (Optional)
+    description: Select an existing VCN. If left blank, a new VCN will be created.
+    required: false
+
+  subnet_id:
+    type: oci:core:subnet:id
+    title: Existing Subnet (Optional)
+    description: Select an existing Subnet. If left blank, a new Subnet will be created.
+    required: false
+
+  availability_domain_number:
+    type: integer
+    title: Availability Domain Number
+    description: 1, 2, or 3.
+    default: 1
+
+  network_compartment_id:
+    type: oci:identity:compartment:id
+    title: Network Compartment (Optional)
+    description: Compartment used by networking resources. Defaults to compartment_id.
+    required: false
+
+  security_compartment_id:
+    type: oci:identity:compartment:id
+    title: Security Compartment (Optional)
+    description: Compartment used by security resources. Defaults to compartment_id.
+    required: false
+
+  observability_compartment_id:
+    type: oci:identity:compartment:id
+    title: Observability Compartment (Optional)
+    description: Compartment used by observability resources. Defaults to compartment_id.
+    required: false
+
+  database_compartment_id:
+    type: oci:identity:compartment:id
+    title: Database Compartment (Optional)
+    description: Compartment used by database resources. Defaults to compartment_id.
+    required: false
+
+  cyberrange_compartment_id:
+    type: oci:identity:compartment:id
+    title: Cyberrange Compartment (Optional)
+    description: Compartment used by cyberrange resources. Defaults to compartment_id.
+    required: false
+
+  enable_tenancy_wide_policy:
+    type: boolean
+    title: Enable Tenancy-Wide Policy
+    description: If true, grant control-plane instance principal tenancy-wide orchestration rights.
+    default: true
+    required: false

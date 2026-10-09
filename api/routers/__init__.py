@@ -1,7 +1,5 @@
-from control_plane.api.routers import genai
-from control_plane.api.routers import incident
-from control_plane.api.routers import database
-from control_plane.api.routers import finops
-from control_plane.api.routers import kubernetes
-from control_plane.api.routers import network
-from control_plane.api.routers import openaev
+"""OCI-DEMO Control Plane API routers.
+
+Submodules are intentionally loaded by their consumers so importing the C7
+contract does not initialize unrelated OCI SDK dependencies.
+"""

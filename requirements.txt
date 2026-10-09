@@ -5,3 +5,6 @@ python-multipart
 requests
 websockets
 oci>=2.100.0
+# OCI SDK currently requires cryptography <47. Build this release from sdist
+# against Debian's patched OpenSSL; never install the vulnerable PyPI wheel.
+cryptography==46.0.7

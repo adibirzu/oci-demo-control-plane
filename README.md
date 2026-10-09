@@ -75,3 +75,25 @@ It provides a web-based UI and API to orchestrate the deployment of the OCI Demo
 - **Actions:** Deploy, Verify, and Destroy components (or all at once).
 - **Logs:** Real-time log streaming of deployment tasks.
 - **Security:** Deployed behind OCI API Gateway with WAF enabled.
+
+## C7 authorized security jobs
+
+The Control Plane publishes a separate private-TLS machine API at
+`/v1/security-jobs`. Every endpoint requires the dedicated C7 bearer token.
+The API accepts only canonical operations, an independently verifiable
+authorization reference, a hostname-only C5/GOAD target, a trace reference,
+and a 1–120 second timeout.
+
+Deploy `deploy/c7-security-jobs.yaml` only after replacing its Vault, image,
+certificate, and retained-volume placeholders. The API and non-root Kali
+worker share the retained atomic queue, but tool execution occurs only in the
+worker container. Run `scripts/verify_c7_security_jobs.sh` as the release gate.
+
+C7 resources live in the `oci-demo-c7` namespace and have no consumer-project
+owner references. Destroying or redeploying a consumer cannot remove C7 state.
+
+The OCI SDK still requires `cryptography <47`. The production image pins
+46.0.7 but forces a source build linked to Debian's patched OpenSSL; its build
+fails unless the runtime `libssl3` package contains the June 2026 fix and the
+extension is dynamically linked. A pre-48.0.1 binary cryptography wheel is not
+an approved C7 artifact.

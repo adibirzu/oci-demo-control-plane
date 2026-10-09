@@ -1,2311 +1,903 @@
-<!DOCTYPE html>
-<html lang="en">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>OCI-DEMO Control Plane</title>
-    <script src="https://cdn.tailwindcss.com"></script>
-    <script src="https://unpkg.com/vue@3/dist/vue.global.prod.js" onerror="this.onerror=null;this.src='/static/vendor/vue.global.prod.js'"></script>
-    <script src="https://cdn.jsdelivr.net/npm/axios/dist/axios.min.js" onerror="this.onerror=null;this.src='/static/vendor/axios.min.js'"></script>
-    <script src="https://d3js.org/d3.v7.min.js" onerror="this.onerror=null;this.src='/static/vendor/d3.v7.min.js'"></script>
-    <script src="https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.min.js" onerror="this.onerror=null;this.src='/static/vendor/mermaid.min.js'"></script>
-    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+<!doctype html>
+<html lang="en" data-theme="redwood">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>OctoDemo Cloud · Unified Control Plane (cp.octodemo.cloud)</title>
     <style>
-        :root {
-            --redwood-primary: #C74634;
-            --redwood-secondary: #00758F;
-            --redwood-bg: #161513;
-            --redwood-sidebar: #201E1C;
-            --redwood-card: #2D2A26;
-            --redwood-border: #3E3935;
-            --redwood-text: #F8F9FA;
-            --redwood-text-muted: #A19991;
-            --redwood-success: #2D7623;
-            --redwood-warning: #A05D00;
-            --redwood-error: #B32F23;
-        }
+      :root[data-theme="redwood"] {
+        --bg-base: #161513;
+        --bg-surface: #211f1d;
+        --bg-surface-elevated: #2c2926;
+        --border-subtle: #383533;
+        --border-strong: #544f4a;
+        --text-primary: #f4efeb;
+        --text-secondary: #b8b0a9;
+        --text-muted: #827b75;
+        --brand-primary: #c74634;
+        --brand-accent: #e28a2b;
+        --accent-success: #637042;
+        --accent-success-bright: #8bd6b2;
+        --accent-warning: #e28a2b;
+        --accent-danger: #c74634;
+        --accent-info: #58a6ff;
+        --badge-bg: rgba(199, 70, 52, 0.18);
+        --header-shadow: 0 4px 20px rgba(0, 0, 0, 0.4);
+      }
+      :root[data-theme="dark"] {
+        --bg-base: #0d1117;
+        --bg-surface: #161b22;
+        --bg-surface-elevated: #21262d;
+        --border-subtle: #30363d;
+        --border-strong: #484f58;
+        --text-primary: #f0f6fc;
+        --text-secondary: #c9d1d9;
+        --text-muted: #8b949e;
+        --brand-primary: #58a6ff;
+        --brand-accent: #bc8cff;
+        --accent-success: #238636;
+        --accent-success-bright: #3fb950;
+        --accent-warning: #d29922;
+        --accent-danger: #f85149;
+        --accent-info: #58a6ff;
+        --badge-bg: rgba(88, 166, 255, 0.15);
+        --header-shadow: 0 4px 20px rgba(0, 0, 0, 0.5);
+      }
+      :root[data-theme="light"] {
+        --bg-base: #f6f8fa;
+        --bg-surface: #ffffff;
+        --bg-surface-elevated: #f0f2f5;
+        --border-subtle: #d0d7de;
+        --border-strong: #afb8c1;
+        --text-primary: #1f2328;
+        --text-secondary: #424a53;
+        --text-muted: #656d76;
+        --brand-primary: #0969da;
+        --brand-accent: #8250df;
+        --accent-success: #1a7f37;
+        --accent-success-bright: #1f883d;
+        --accent-warning: #9a6700;
+        --accent-danger: #cf222e;
+        --accent-info: #0969da;
+        --badge-bg: rgba(9, 105, 218, 0.1);
+        --header-shadow: 0 2px 10px rgba(0, 0, 0, 0.08);
+      }
+      :root[data-theme="palantir-slate"] {
+        --bg-base: #0a101d;
+        --bg-surface: #121c2e;
+        --bg-surface-elevated: #1b283f;
+        --border-subtle: #22344f;
+        --border-strong: #334d73;
+        --text-primary: #e6edf3;
+        --text-secondary: #9db2c7;
+        --text-muted: #647b95;
+        --brand-primary: #2b7de9;
+        --brand-accent: #00d4ff;
+        --accent-success: #137333;
+        --accent-success-bright: #00e5a3;
+        --accent-warning: #e5a93b;
+        --accent-danger: #ff5252;
+        --accent-info: #00d4ff;
+        --badge-bg: rgba(0, 212, 255, 0.12);
+        --header-shadow: 0 4px 24px rgba(0, 16, 40, 0.7);
+      }
 
-        .console-font { font-family: 'Menlo', 'Monaco', 'Courier New', monospace; }
-        .fade-enter-active, .fade-leave-active { transition: opacity 0.3s ease; }
-        .fade-enter-from, .fade-leave-to { opacity: 0; }
-        .slide-enter-active { transition: transform 0.3s ease; }
-        .slide-leave-active { transition: transform 0.2s ease; }
-        .slide-enter-from { transform: translateX(100%); }
-        .slide-leave-to { transform: translateX(100%); }
+      * { box-sizing: border-box; }
+      body {
+        margin: 0;
+        font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+        background: var(--bg-base);
+        color: var(--text-primary);
+        line-height: 1.5;
+        transition: background 0.25s ease, color 0.25s ease;
+        min-height: 100vh;
+        display: flex;
+        flex-direction: column;
+      }
 
-        /* Redwood scrollbar */
-        ::-webkit-scrollbar { width: 8px; height: 8px; }
-        ::-webkit-scrollbar-track { background: var(--redwood-bg); }
-        ::-webkit-scrollbar-thumb { background: var(--redwood-border); border-radius: 4px; }
-        ::-webkit-scrollbar-thumb:hover { background: var(--redwood-text-muted); }
+      /* Header & Navigation */
+      header {
+        background: var(--bg-surface);
+        border-bottom: 1px solid var(--border-subtle);
+        padding: 0.75rem 1.5rem;
+        position: sticky;
+        top: 0;
+        z-index: 100;
+        box-shadow: var(--header-shadow);
+      }
+      .nav-container {
+        max-width: 1440px;
+        margin: 0 auto;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 1rem;
+        flex-wrap: wrap;
+      }
+      .brand-block {
+        display: flex;
+        align-items: center;
+        gap: 0.75rem;
+      }
+      .brand-icon {
+        width: 2.25rem;
+        height: 2.25rem;
+        border-radius: 0.5rem;
+        background: linear-gradient(135deg, var(--brand-primary), var(--brand-accent));
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-weight: 800;
+        color: #ffffff;
+        font-size: 1.25rem;
+        box-shadow: 0 2px 8px rgba(0,0,0,0.3);
+      }
+      .brand-title {
+        font-size: 1.15rem;
+        font-weight: 700;
+        letter-spacing: -0.02em;
+        margin: 0;
+      }
+      .brand-badge {
+        font-size: 0.7rem;
+        text-transform: uppercase;
+        letter-spacing: 0.05em;
+        padding: 0.15rem 0.5rem;
+        border-radius: 2rem;
+        background: var(--badge-bg);
+        color: var(--brand-primary);
+        border: 1px solid var(--border-subtle);
+      }
+      .octo-nav-links {
+        display: flex;
+        gap: 0.35rem;
+        align-items: center;
+        overflow-x: auto;
+      }
+      .octo-nav-links a {
+        color: var(--text-secondary);
+        text-decoration: none;
+        font-size: 0.85rem;
+        font-weight: 500;
+        padding: 0.4rem 0.75rem;
+        border-radius: 0.4rem;
+        border: 1px solid transparent;
+        transition: all 0.2s;
+        white-space: nowrap;
+      }
+      .octo-nav-links a:hover {
+        background: var(--bg-surface-elevated);
+        color: var(--text-primary);
+        border-color: var(--border-subtle);
+      }
+      .octo-nav-links a.active {
+        background: var(--bg-surface-elevated);
+        color: var(--brand-primary);
+        border-color: var(--border-strong);
+        font-weight: 600;
+      }
+      .controls-block {
+        display: flex;
+        align-items: center;
+        gap: 0.75rem;
+      }
+      .theme-picker {
+        background: var(--bg-surface-elevated);
+        color: var(--text-primary);
+        border: 1px solid var(--border-strong);
+        padding: 0.35rem 0.65rem;
+        border-radius: 0.4rem;
+        font-size: 0.825rem;
+        cursor: pointer;
+        outline: none;
+      }
+      .btn {
+        background: var(--bg-surface-elevated);
+        color: var(--text-primary);
+        border: 1px solid var(--border-strong);
+        border-radius: 0.4rem;
+        padding: 0.4rem 0.85rem;
+        font-size: 0.825rem;
+        font-weight: 600;
+        cursor: pointer;
+        transition: all 0.15s ease;
+        display: inline-flex;
+        align-items: center;
+        gap: 0.35rem;
+      }
+      .btn:hover {
+        background: var(--border-strong);
+        color: #ffffff;
+      }
+      .btn-primary {
+        background: var(--brand-primary);
+        border-color: var(--brand-primary);
+        color: #ffffff;
+      }
+      .btn-primary:hover {
+        opacity: 0.9;
+        background: var(--brand-primary);
+      }
+      .btn-success {
+        background: var(--accent-success);
+        border-color: var(--accent-success);
+        color: #ffffff;
+      }
+      .btn-danger {
+        background: var(--accent-danger);
+        border-color: var(--accent-danger);
+        color: #ffffff;
+      }
 
-        /* D3 graph styles */
-        .graph-node { cursor: pointer; }
-        .graph-node circle { transition: all 0.2s ease; }
-        .graph-node:hover circle { filter: brightness(1.3); transform: scale(1.08); }
-        .graph-node text { pointer-events: none; }
+      /* KPI Metric Banner */
+      .kpi-strip {
+        max-width: 1440px;
+        margin: 1.25rem auto 0;
+        padding: 0 1.5rem;
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+        gap: 1rem;
+        width: 100%;
+      }
+      .kpi-card {
+        background: var(--bg-surface);
+        border: 1px solid var(--border-subtle);
+        border-radius: 0.6rem;
+        padding: 1rem 1.25rem;
+        box-shadow: 0 2px 8px rgba(0,0,0,0.15);
+      }
+      .kpi-label {
+        font-size: 0.75rem;
+        text-transform: uppercase;
+        letter-spacing: 0.05em;
+        color: var(--text-muted);
+        margin-bottom: 0.25rem;
+      }
+      .kpi-value {
+        font-size: 1.6rem;
+        font-weight: 700;
+        color: var(--text-primary);
+        display: flex;
+        align-items: baseline;
+        gap: 0.4rem;
+      }
+      .kpi-sub {
+        font-size: 0.8rem;
+        color: var(--text-secondary);
+        margin-top: 0.25rem;
+      }
 
-        /* ANSI color classes */
-        .ansi-red { color: #ff6b6b; }
-        .ansi-green { color: #51cf66; }
-        .ansi-yellow { color: #fcc419; }
-        .ansi-blue { color: #339af0; }
-        .ansi-magenta { color: #cc5de8; }
-        .ansi-cyan { color: #22b8cf; }
-        .ansi-white { color: #f8f9fa; }
-        .ansi-bold { font-weight: bold; }
-        .ansi-dim { opacity: 0.6; }
+      /* Main Layout */
+      main {
+        max-width: 1440px;
+        margin: 1.5rem auto;
+        padding: 0 1.5rem 3rem;
+        width: 100%;
+        flex: 1;
+      }
 
-        /* Toast */
-        .toast { animation: slideInRight 0.3s ease, fadeOut 0.3s ease 4.7s; }
-        @keyframes slideInRight { from { transform: translateX(120%); } to { transform: translateX(0); } }
-        @keyframes fadeOut { from { opacity: 1; } to { opacity: 0; } }
+      /* Section Navigation Tabs */
+      .section-tabs {
+        display: flex;
+        gap: 0.5rem;
+        border-bottom: 1px solid var(--border-subtle);
+        margin-bottom: 1.5rem;
+        overflow-x: auto;
+      }
+      .tab-btn {
+        background: transparent;
+        color: var(--text-secondary);
+        border: 0;
+        border-bottom: 2px solid transparent;
+        padding: 0.65rem 1.1rem;
+        font-size: 0.95rem;
+        font-weight: 600;
+        cursor: pointer;
+        transition: all 0.2s;
+        white-space: nowrap;
+      }
+      .tab-btn:hover {
+        color: var(--text-primary);
+      }
+      .tab-btn.active {
+        color: var(--brand-primary);
+        border-bottom-color: var(--brand-primary);
+      }
 
-        /* Redwood theme overrides */
-        .bg-redwood-bg { background-color: var(--redwood-bg); }
-        .bg-redwood-sidebar { background-color: var(--redwood-sidebar); }
-        .bg-redwood-card { background-color: var(--redwood-card); }
-        .border-redwood-border { border-color: var(--redwood-border); }
-        .text-redwood-text { color: var(--redwood-text); }
-        .text-redwood-muted { color: var(--redwood-text-muted); }
-        .text-redwood-primary { color: var(--redwood-primary); }
-        .bg-redwood-primary { background-color: var(--redwood-primary); }
-        .bg-redwood-secondary { background-color: var(--redwood-secondary); }
+      /* App Grid */
+      .app-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+        gap: 1.25rem;
+        margin-bottom: 2rem;
+      }
+      .app-card {
+        background: var(--bg-surface);
+        border: 1px solid var(--border-subtle);
+        border-radius: 0.6rem;
+        padding: 1.25rem;
+        display: flex;
+        flex-direction: column;
+        justify-content: space-between;
+        transition: transform 0.2s, border-color 0.2s;
+      }
+      .app-card:hover {
+        transform: translateY(-2px);
+        border-color: var(--border-strong);
+      }
+      .app-header {
+        display: flex;
+        justify-content: space-between;
+        align-items: flex-start;
+        margin-bottom: 0.5rem;
+      }
+      .app-title {
+        font-size: 1.05rem;
+        font-weight: 700;
+        margin: 0;
+      }
+      .app-domain {
+        font-family: monospace;
+        font-size: 0.8rem;
+        color: var(--brand-accent);
+        margin-top: 0.15rem;
+      }
+      .app-desc {
+        font-size: 0.85rem;
+        color: var(--text-secondary);
+        margin: 0.5rem 0 1rem;
+        flex: 1;
+      }
+      .app-meta {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        padding-top: 0.75rem;
+        border-top: 1px solid var(--border-subtle);
+        font-size: 0.8rem;
+      }
+
+      /* Status Badges */
+      .badge-status {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.35rem;
+        padding: 0.2rem 0.55rem;
+        border-radius: 1rem;
+        font-size: 0.75rem;
+        font-weight: 600;
+      }
+      .badge-status.healthy, .badge-status.running {
+        background: rgba(99, 112, 66, 0.25);
+        color: var(--accent-success-bright);
+        border: 1px solid var(--accent-success);
+      }
+      .badge-status.stopped {
+        background: rgba(199, 70, 52, 0.2);
+        color: var(--accent-danger);
+        border: 1px solid var(--accent-danger);
+      }
+      .status-dot {
+        width: 0.45rem;
+        height: 0.45rem;
+        border-radius: 50%;
+        background: currentColor;
+      }
+
+      /* Data Tables */
+      .table-wrapper {
+        background: var(--bg-surface);
+        border: 1px solid var(--border-subtle);
+        border-radius: 0.6rem;
+        overflow-x: auto;
+      }
+      table {
+        width: 100%;
+        border-collapse: collapse;
+        text-align: left;
+        font-size: 0.85rem;
+      }
+      th {
+        background: var(--bg-surface-elevated);
+        color: var(--text-muted);
+        font-weight: 600;
+        padding: 0.75rem 1rem;
+        border-bottom: 1px solid var(--border-subtle);
+        text-transform: uppercase;
+        font-size: 0.7rem;
+        letter-spacing: 0.05em;
+      }
+      td {
+        padding: 0.85rem 1rem;
+        border-bottom: 1px solid var(--border-subtle);
+        color: var(--text-secondary);
+      }
+      tr:last-child td {
+        border-bottom: 0;
+      }
+      tr:hover td {
+        background: var(--bg-surface-elevated);
+        color: var(--text-primary);
+      }
+      .action-btns {
+        display: flex;
+        gap: 0.4rem;
+      }
+
+      /* Toast Notifications */
+      #toast {
+        position: fixed;
+        bottom: 1.5rem;
+        right: 1.5rem;
+        background: var(--bg-surface-elevated);
+        color: var(--text-primary);
+        border: 1px solid var(--border-strong);
+        border-radius: 0.5rem;
+        padding: 0.85rem 1.25rem;
+        box-shadow: 0 4px 16px rgba(0,0,0,0.4);
+        display: none;
+        align-items: center;
+        gap: 0.75rem;
+        z-index: 1000;
+        font-size: 0.875rem;
+      }
+
+      /* Responsive tweaks */
+      @media (max-width: 768px) {
+        .nav-container { flex-direction: column; align-items: stretch; }
+        .controls-block { justify-content: space-between; }
+        .kpi-strip { grid-template-columns: 1fr; }
+      }
     </style>
-</head>
-<body class="bg-redwood-bg text-redwood-text font-sans">
-    <div id="app" class="flex h-screen overflow-hidden">
-
-        <!-- Sidebar -->
-        <div class="w-64 bg-redwood-sidebar border-r border-redwood-border flex-shrink-0 flex flex-col">
-            <div class="p-6 border-b border-redwood-border">
-                <div class="flex items-center space-x-3">
-                    <img src="https://www.oracle.com/a/ocom/img/oracle-logo-tm-red.png" alt="Oracle" class="h-4">
-                    <h1 class="text-sm font-bold tracking-widest text-redwood-text uppercase">OCI-DEMO</h1>
-                </div>
-                <p class="text-[10px] text-redwood-muted mt-2 uppercase tracking-tighter">Unified Control Plane v2.1</p>
+  </head>
+  <body>
+    <header>
+      <div class="nav-container">
+        <div class="brand-block">
+          <div class="brand-icon">🐙</div>
+          <div>
+            <div style="display: flex; align-items: center; gap: 0.5rem;">
+              <h1 class="brand-title">OctoDemo Cloud</h1>
+              <span class="brand-badge">Control Plane · cp</span>
             </div>
-            <nav class="p-4 space-y-1 flex-1">
-                <a v-for="v in views" :key="v.id" href="#" @click.prevent="switchView(v.id)"
-                   :class="{'bg-redwood-secondary text-white shadow-lg': currentView === v.id, 'text-redwood-muted hover:text-white hover:bg-redwood-card': currentView !== v.id}"
-                   class="block px-4 py-2.5 rounded-lg transition-all duration-200 text-sm">
-                    <i :class="v.icon" class="mr-3 w-5 text-center" :class="{'text-white': currentView === v.id, 'text-redwood-secondary': currentView !== v.id}"></i> {{ v.label }}
-                </a>
-            </nav>
-
-            <!-- Dashboard summary -->
-            <div v-if="dashboardData" class="px-4 py-4 border-t border-redwood-border text-xs space-y-2">
-                <div class="flex justify-between items-center"><span class="text-redwood-muted uppercase tracking-tighter">Stack Health</span><span class="text-redwood-text font-bold">{{ dashboardData.config_completeness_pct }}%</span></div>
-                <div class="w-full bg-redwood-bg rounded-full h-1.5 border border-redwood-border"><div class="bg-redwood-secondary h-full rounded-full transition-all duration-1000" :style="{width: dashboardData.config_completeness_pct+'%'}"></div></div>
-                <div class="flex justify-between items-center"><span class="text-redwood-muted uppercase tracking-tighter">Running Tasks</span><span :class="dashboardData.active_tasks > 0 ? 'text-redwood-primary animate-pulse' : 'text-redwood-muted'">{{ dashboardData.active_tasks }}</span></div>
-            </div>
-
-            <div class="p-4 border-t border-redwood-border space-y-2 bg-redwood-bg/30">
-                <button @click="confirmAction('deploy', ['all'])" class="w-full bg-redwood-secondary hover:brightness-110 text-white py-2.5 rounded-lg text-sm font-bold transition-all shadow-md">
-                    <i class="fas fa-play mr-2"></i> Deploy All
-                </button>
-                <div class="flex space-x-2">
-                    <button @click="runTask('verify', ['all'])" class="flex-1 bg-redwood-card border border-redwood-border hover:bg-redwood-border text-redwood-text py-2 rounded-lg text-xs transition">
-                        <i class="fas fa-check-circle mr-1 text-redwood-secondary"></i> Verify
-                    </button>
-                    <button @click="confirmAction('destroy', ['all'])" class="flex-1 bg-redwood-card border border-redwood-border hover:border-redwood-primary text-redwood-text py-2 rounded-lg text-xs transition group">
-                        <i class="fas fa-trash mr-1 group-hover:text-redwood-primary transition"></i> Destroy
-                    </button>
-                </div>
-            </div>
+            <div style="font-size: 0.75rem; color: var(--text-muted);">Dedicated Internal Demonstration & Fleet Orchestration Platform</div>
+          </div>
         </div>
 
-        <!-- Main Content -->
-        <div class="flex-1 flex flex-col overflow-hidden bg-redwood-bg">
-            <!-- Top Bar -->
-            <header class="bg-redwood-sidebar border-b border-redwood-border px-8 py-4 flex justify-between items-center shadow-sm">
-                <div class="flex items-center space-x-4">
-                    <div class="h-8 w-1 bg-redwood-primary rounded-full"></div>
-                    <h2 class="text-xl font-bold tracking-tight text-redwood-text">{{ viewTitle }}</h2>
-                </div>
-                <div class="flex items-center space-x-6">
-                    <span v-if="dashboardData && dashboardData.active_tasks > 0" class="text-redwood-primary text-xs font-bold uppercase tracking-widest flex items-center">
-                        <span class="relative flex h-2 w-2 mr-2">
-                          <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-redwood-primary opacity-75"></span>
-                          <span class="relative inline-flex rounded-full h-2 w-2 bg-redwood-primary"></span>
-                        </span>
-                        {{ dashboardData.active_tasks }} Active Tasks
-                    </span>
-                    <button @click="refreshData" class="p-2 rounded-full hover:bg-redwood-card text-redwood-muted hover:text-redwood-text transition-colors" title="Refresh">
-                        <i class="fas fa-sync-alt"></i>
-                    </button>
-                </div>
-            </header>
+        <nav class="octo-nav-links" aria-label="OctoDemo Platform Suites">
+          <a href="/" class="active">Control Plane (cp)</a>
+          <a href="https://obs.octodemo.cloud" target="_blank" rel="noopener">Observability (obs) ↗</a>
+          <a href="https://ops.octodemo.cloud" target="_blank" rel="noopener">Operations (ops) ↗</a>
+          <a href="https://guardian.octodemo.cloud" target="_blank" rel="noopener">Guardian CSPM ↗</a>
+          <a href="https://observeai.octodemo.cloud" target="_blank" rel="noopener">ObserveAI ↗</a>
+        </nav>
 
-            <!-- Content Area -->
-            <main class="flex-1 overflow-auto p-6 bg-gray-900">
-                <div v-if="apiFailures.length > 0" class="mb-4 rounded-lg border border-red-700 bg-red-900/30 px-4 py-3 text-sm text-red-200">
-                    <i class="fas fa-triangle-exclamation mr-2"></i>
-                    Partial API load failure: {{ apiFailures.join(', ') }}.
-                </div>
+        <div class="controls-block">
+          <select id="themeSelector" class="theme-picker" aria-label="Select Theme">
+            <option value="redwood">🎨 Theme: Redwood (Oracle)</option>
+            <option value="dark">🌑 Theme: Cyber Dark</option>
+            <option value="light">☀️ Theme: Enterprise Light</option>
+            <option value="palantir-slate">🔷 Theme: Palantir Slate</option>
+          </select>
+          <button id="refreshBtn" class="btn" onclick="refreshAll()">🔄 Refresh</button>
+        </div>
+      </div>
+    </header>
 
-                <!-- Dashboard View -->
-                <div v-if="currentView === 'dashboard'" class="grid grid-cols-1 xl:grid-cols-2 2xl:grid-cols-3 gap-6">
-                    <div v-if="dashboardData && dashboardData.app_status" class="bg-redwood-card rounded-xl shadow-xl border border-redwood-border overflow-hidden">
-                        <div class="p-5 border-b border-redwood-border bg-white/5">
-                            <h3 class="font-bold text-lg text-redwood-text">Control Plane App Status</h3>
-                            <p class="text-xs text-redwood-muted mt-1">Live backend mapping for active modules</p>
-                        </div>
-                        <div class="p-5 space-y-3">
-                            <div v-for="(value, key) in dashboardData.app_status" :key="key" class="flex items-center justify-between text-xs border-b border-redwood-border/50 pb-2">
-                                <span class="uppercase tracking-widest text-redwood-muted">{{ key.replace('_', ' ') }}</span>
-                                <span
-                                    :class="value === 'healthy' || value === 'ready' ? 'text-green-400' : value === 'planned' ? 'text-yellow-400' : 'text-red-400'"
-                                    class="font-bold uppercase"
-                                >
-                                    {{ value }}
-                                </span>
-                            </div>
-                        </div>
-                    </div>
+    <!-- Top KPI Strip -->
+    <div class="kpi-strip">
+      <div class="kpi-card">
+        <div class="kpi-label">Platform Health Score</div>
+        <div class="kpi-value" id="kpiHealth">99.8%</div>
+        <div class="kpi-sub" id="kpiClusterStatus">Cluster: oke-octodemo-prod (Active)</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-label">Active Internal Demo Users</div>
+        <div class="kpi-value" id="kpiUsers">18</div>
+        <div class="kpi-sub">24 Concurrent Demonstrations</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-label">Telemetry Ingest Rate</div>
+        <div class="kpi-value" id="kpiIngest">1,845 <span style="font-size: 0.9rem; color: var(--text-muted);">evt/s</span></div>
+        <div class="kpi-sub">APM, Unified Logging & Streaming</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-label">OKE Utilization</div>
+        <div class="kpi-value" id="kpiOke">38.5% <span style="font-size: 0.9rem; color: var(--text-muted);">CPU</span></div>
+        <div class="kpi-sub" id="kpiOkeMem">52.1% RAM · 10 Active Nodes</div>
+      </div>
+    </div>
 
-                    <div v-for="comp in components" :key="comp.name"
-                         @click="openDetail(comp)"
-                         class="bg-redwood-card rounded-xl shadow-xl border border-redwood-border overflow-hidden hover:border-redwood-secondary/50 transition-all duration-300 cursor-pointer flex flex-col group">
-                        <div class="p-5 border-b border-redwood-border flex justify-between items-center bg-white/5">
-                            <div>
-                                <h3 class="font-bold text-lg text-redwood-text group-hover:text-redwood-secondary transition-colors">{{ comp.display_name }}</h3>
-                                <div class="flex items-center space-x-2 mt-1">
-                                    <span class="text-[10px] px-2 py-0.5 rounded bg-redwood-bg text-redwood-muted font-mono border border-redwood-border uppercase tracking-widest">{{ comp.name }}</span>
-                                    <div :class="statusColor(comp.status)" class="w-2 h-2 rounded-full shadow-sm"></div>
-                                    <span class="text-[10px] uppercase tracking-tighter font-bold" :class="statusTextColor(comp.status)">{{ comp.status.replace('_', ' ') }}</span>
-                                </div>
-                            </div>
-                            <div class="flex space-x-1.5" @click.stop>
-                                <button @click="showSteps(comp.name)" class="bg-redwood-bg hover:bg-redwood-border text-redwood-text p-2 rounded-lg text-xs transition border border-redwood-border" title="Steps">
-                                    <i class="fas fa-list-ol text-redwood-secondary"></i>
-                                </button>
-                                <button @click="runComponentAction('deploy', comp.name)" :disabled="comp.status === 'deploying'" class="bg-redwood-secondary hover:brightness-110 disabled:opacity-30 text-white p-2 rounded-lg text-xs transition shadow-md" title="Deploy">
-                                    <i class="fas fa-play"></i>
-                                </button>
-                                <button @click="runComponentAction('verify', comp.name)" class="bg-redwood-card border border-redwood-border hover:bg-redwood-border text-redwood-text p-2 rounded-lg text-xs transition" title="Verify">
-                                    <i class="fas fa-check-double text-blue-400"></i>
-                                </button>
-                                <button @click="confirmAction('destroy', [comp.name])" class="bg-redwood-card border border-redwood-border hover:border-redwood-primary text-redwood-text p-2 rounded-lg text-xs transition group/btn" title="Destroy">
-                                    <i class="fas fa-trash-alt group-hover/btn:text-redwood-primary transition"></i>
-                                </button>
-                            </div>
-                        </div>
+    <main>
+      <!-- Navigation Tabs -->
+      <div class="section-tabs" role="tablist">
+        <button class="tab-btn active" role="tab" onclick="switchTab('deployments')">🚀 Platform Deployments</button>
+        <button class="tab-btn" role="tab" onclick="switchTab('instances')">⚡ Instance Lifecycle Manager</button>
+        <button class="tab-btn" role="tab" onclick="switchTab('cluster')">☸️ OKE Cluster & Pod Visibility</button>
+        <button class="tab-btn" role="tab" onclick="switchTab('stacks')">🧱 Component Stacks (C0 - C17)</button>
+      </div>
 
-                        <div class="p-5 flex-1 grid grid-cols-1 md:grid-cols-2 gap-6">
-                            <div>
-                                <h4 class="text-[10px] font-bold uppercase text-redwood-muted tracking-widest mb-3 flex items-center">
-                                    <i class="fas fa-layer-group mr-2 opacity-50"></i>Capabilities
-                                </h4>
-                                <ul class="space-y-2">
-                                    <li v-for="cap in comp.capabilities" :key="cap" class="text-xs text-redwood-text/80 flex items-start leading-tight">
-                                        <i class="fas fa-check-circle text-redwood-secondary mt-0.5 mr-2 text-[10px]"></i>{{ cap }}
-                                    </li>
-                                </ul>
-                            </div>
-                            <div class="space-y-5">
-                                <div>
-                                    <h4 class="text-[10px] font-bold uppercase text-redwood-muted tracking-widest mb-2 flex items-center">
-                                        <i class="fas fa-tools mr-2 opacity-50"></i>Stack
-                                    </h4>
-                                    <div class="flex flex-wrap gap-1.5">
-                                        <span v-for="tool in comp.tools" :key="tool" class="text-[10px] bg-redwood-bg text-redwood-text px-2 py-0.5 rounded border border-redwood-border">{{ tool }}</span>
-                                    </div>
-                                </div>
-                                <div v-if="comp.resources && comp.resources.length > 0">
-                                    <h4 class="text-[10px] font-bold uppercase text-redwood-muted tracking-widest mb-2 flex items-center">
-                                        <i class="fas fa-cloud mr-2 opacity-50"></i>OCI Console
-                                    </h4>
-                                    <div class="flex flex-wrap gap-1.5">
-                                        <a v-for="res in comp.resources" :key="res.url" :href="res.url" target="_blank"
-                                           class="text-[9px] bg-blue-900/20 text-blue-300 hover:bg-blue-900/40 px-2 py-1 rounded border border-blue-800/50 transition">
-                                            <i class="fas fa-external-link-alt mr-1 opacity-70"></i>{{ res.name }}
-                                        </a>
-                                    </div>
-                                </div>
-                            </div>
-                        </div>
+      <!-- Tab 1: Platform Deployments -->
+      <section id="tab-deployments" class="tab-pane">
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem;">
+          <div>
+            <h2 style="font-size: 1.25rem; margin: 0;">OctoDemo Cloud Applications</h2>
+            <p style="font-size: 0.85rem; color: var(--text-secondary); margin: 0.25rem 0 0;">Production demo services hosted across the OKE cluster and ingress mesh.</p>
+          </div>
+          <span class="badge-status healthy"><span class="status-dot"></span> All 5 Services Operational</span>
+        </div>
+        <div class="app-grid" id="appsGrid">
+          <!-- Populated by JavaScript -->
+        </div>
+      </section>
 
-                        <div class="px-5 py-3 bg-black/20 border-t border-redwood-border mt-auto">
-                            <p class="text-redwood-muted text-[11px] italic line-clamp-2">"{{ comp.description }}"</p>
-                            <div v-if="comp.dependencies.length > 0" class="mt-2 flex items-center space-x-2">
-                                <span class="text-[9px] font-bold uppercase text-redwood-muted/50 tracking-tighter">Requires:</span>
-                                <span v-for="dep in comp.dependencies" :key="dep" class="text-[9px] bg-redwood-bg px-1.5 py-0.5 rounded text-redwood-muted border border-redwood-border uppercase">{{ dep }}</span>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-                <div v-if="currentView === 'dashboard' && components.length === 0" class="rounded-lg border border-gray-700 bg-gray-800 px-6 py-8 text-center text-gray-400">
-                    <i class="fas fa-circle-exclamation mr-2"></i>
-                    No component data loaded yet. Check API status and refresh.
-                </div>
+      <!-- Tab 2: Instance Lifecycle Manager -->
+      <section id="tab-instances" class="tab-pane" style="display: none;">
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem; flex-wrap: wrap; gap: 0.5rem;">
+          <div>
+            <h2 style="font-size: 1.25rem; margin: 0;">Demo Instance Lifecycle Manager</h2>
+            <p style="font-size: 0.85rem; color: var(--text-secondary); margin: 0.25rem 0 0;">Start, stop, and restart compute VMs and container instances for live walkthroughs.</p>
+          </div>
+          <div style="display: flex; gap: 0.5rem;" id="instanceSummaryPill">
+            <!-- Populated by JS -->
+          </div>
+        </div>
+        <div class="table-wrapper">
+          <table>
+            <thead>
+              <tr>
+                <th>Instance Name</th>
+                <th>Type</th>
+                <th>Compartment</th>
+                <th>Shape & Spec</th>
+                <th>Internal IP</th>
+                <th>Status</th>
+                <th>Uptime</th>
+                <th>Actions</th>
+              </tr>
+            </thead>
+            <tbody id="instancesTableBody">
+              <!-- Populated by JS -->
+            </tbody>
+          </table>
+        </div>
+      </section>
 
-                <!-- Demo Guide View -->
-                <div v-if="currentView === 'demo-guide'" class="max-w-5xl mx-auto space-y-6">
-                    <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
-                        <!-- Navigation -->
-                        <div class="lg:col-span-1 space-y-2">
-                            <button v-for="menu in demoMenus" :key="menu.id"
-                                    @click="activeMenu = menu"
-                                    :class="activeMenu?.id === menu.id ? 'bg-teal-600 text-white border-teal-500' : 'bg-gray-800 text-gray-400 border-gray-700 hover:bg-gray-700'"
-                                    class="w-full text-left px-4 py-3 rounded-lg border transition flex items-center space-x-3">
-                                <i :class="menu.icon" class="w-5 text-center"></i>
-                                <span class="font-medium text-sm">{{ menu.title }}</span>
-                            </button>
-                        </div>
-
-                        <!-- Content Area -->
-                        <div class="lg:col-span-2 space-y-6">
-                            <div v-if="activeMenu" class="bg-gray-800 rounded-xl border border-gray-700 overflow-hidden shadow-2xl">
-                                <div class="p-6 border-b border-gray-700 bg-gray-800/50">
-                                    <div class="flex items-center space-x-3 mb-2">
-                                        <i :class="activeMenu.icon" class="text-teal-400 text-xl"></i>
-                                        <h3 class="text-xl font-bold text-white">{{ activeMenu.title }}</h3>
-                                    </div>
-                                    <p class="text-gray-300 text-sm leading-relaxed">{{ activeMenu.explanation }}</p>
-                                </div>
-                                <div class="p-6 space-y-4">
-                                    <h4 class="text-xs font-bold uppercase text-gray-500">Guided Steps</h4>
-                                    <div class="space-y-3">
-                                        <div v-for="(step, idx) in activeMenu.steps" :key="idx" class="flex items-start space-x-3 bg-gray-900/50 p-3 rounded-lg border border-gray-700/50">
-                                            <span class="flex-shrink-0 w-6 h-6 rounded-full bg-teal-900 text-teal-400 text-xs flex items-center justify-center font-bold">{{ idx + 1 }}</span>
-                                            <p class="text-sm text-gray-300">{{ step }}</p>
-                                        </div>
-                                    </div>
-                                    <div v-if="activeMenu.actions && activeMenu.actions.length > 0" class="mt-6 pt-4 border-t border-gray-700">
-                                        <h4 class="text-xs font-bold uppercase text-gray-500 mb-3">Live Controls</h4>
-                                        <div class="flex flex-wrap gap-2">
-                                            <button
-                                                v-for="action in activeMenu.actions"
-                                                :key="action.id"
-                                                @click="runDemoAction(action)"
-                                                class="bg-teal-600 hover:bg-teal-700 text-white px-3 py-1.5 rounded text-xs font-bold transition"
-                                            >
-                                                {{ action.label }}
-                                            </button>
-                                        </div>
-                                    </div>
-                                </div>
-                            </div>
-                            <div v-else class="bg-gray-800 rounded-xl border border-gray-700 p-6 text-gray-400 text-sm">
-                                Demo guide content is loading.
-                            </div>
-                        </div>
-                    </div>
-                </div>
-
-                <!-- GenAI Playground (C12) -->
-                <div v-if="currentView === 'genai'" class="h-full flex flex-col max-w-4xl mx-auto">
-                    <div class="bg-redwood-card rounded-xl border border-redwood-border overflow-hidden shadow-2xl flex-1 flex flex-col">
-                        <!-- Header -->
-                        <div class="p-4 border-b border-redwood-border bg-white/5 flex items-center justify-between">
-                            <div class="flex items-center space-x-3">
-                                <i class="fas fa-robot text-redwood-secondary text-xl"></i>
-                                <h3 class="font-bold text-redwood-text text-sm uppercase tracking-widest">OCI Generative AI Chat</h3>
-                            </div>
-                            <div class="flex items-center space-x-2">
-                                <span class="w-2 h-2 rounded-full" :class="genaiStatus.state === 'active' ? 'bg-redwood-success animate-pulse' : 'bg-yellow-500'"></span>
-                                <span class="text-[10px] text-redwood-muted uppercase font-bold">
-                                    {{ genaiStatus.state || 'loading' }}
-                                </span>
-                            </div>
-                        </div>
-
-                        <div class="px-4 py-3 border-b border-redwood-border bg-black/20">
-                            <div class="grid grid-cols-1 md:grid-cols-3 gap-3 text-xs">
-                                <div class="bg-redwood-bg border border-redwood-border rounded-lg px-3 py-2">
-                                    <div class="text-redwood-muted uppercase tracking-widest text-[10px]">Models</div>
-                                    <div class="text-redwood-text mt-1">{{ (genaiStatus.models_available || []).join(', ') || 'Not configured' }}</div>
-                                </div>
-                                <div class="bg-redwood-bg border border-redwood-border rounded-lg px-3 py-2">
-                                    <div class="text-redwood-muted uppercase tracking-widest text-[10px]">Vector Store</div>
-                                    <div class="text-redwood-text mt-1">{{ genaiStatus.vector_db || 'Unknown' }}</div>
-                                </div>
-                                <div class="bg-redwood-bg border border-redwood-border rounded-lg px-3 py-2">
-                                    <div class="text-redwood-muted uppercase tracking-widest text-[10px]">C12 Status</div>
-                                    <div class="text-redwood-text mt-1">{{ genaiStatus.component_status || 'pending' }}</div>
-                                </div>
-                            </div>
-                        </div>
-
-                        <!-- Chat Area -->
-                        <div ref="chatContainer" class="flex-1 overflow-auto p-6 space-y-6 bg-redwood-bg/50">
-                            <!-- Initial Welcome -->
-                            <div class="flex justify-start">
-                                <div class="max-w-[80%] bg-redwood-card border border-redwood-border rounded-2xl rounded-tl-none p-4 shadow-sm">
-                                    <p class="text-sm text-redwood-text">Hello! I am your OCI-DEMO assistant. I have access to your environment's architecture, logs, and security posture. How can I help you today?</p>
-                                    <div class="mt-3 flex flex-wrap gap-2">
-                                        <button
-                                            v-for="prompt in genaiQuickPrompts"
-                                            :key="prompt"
-                                            @click="chatInput = prompt"
-                                            class="text-[10px] bg-redwood-bg hover:bg-redwood-border border border-redwood-border text-redwood-muted px-2 py-1 rounded transition"
-                                        >
-                                            {{ prompt }}
-                                        </button>
-                                    </div>
-                                </div>
-                            </div>
-
-                            <!-- Messages -->
-                            <div v-for="(msg, idx) in chatMessages" :key="idx" :class="msg.role === 'user' ? 'flex justify-end' : 'flex justify-start'">
-                                <div :class="[
-                                    'max-w-[85%] p-4 shadow-md text-sm',
-                                    msg.role === 'user' 
-                                        ? 'bg-redwood-secondary text-white rounded-2xl rounded-tr-none' 
-                                        : 'bg-redwood-card border border-redwood-border text-redwood-text rounded-2xl rounded-tl-none'
-                                ]">
-                                    <div class="whitespace-pre-wrap">{{ msg.content }}</div>
-                                    
-                                    <!-- Sources for AI response -->
-                                    <div v-if="msg.sources && msg.sources.length > 0" class="mt-3 pt-3 border-t border-redwood-border/50">
-                                        <div class="text-[10px] text-redwood-muted uppercase font-bold mb-1">Knowledge Sources:</div>
-                                        <div class="flex flex-wrap gap-1">
-                                            <span v-for="s in msg.sources" :key="s" class="text-[9px] bg-redwood-bg px-1.5 py-0.5 rounded border border-redwood-border text-redwood-secondary">
-                                                <i class="fas fa-file-alt mr-1 opacity-70"></i>{{ s }}
-                                            </span>
-                                        </div>
-                                    </div>
-                                </div>
-                            </div>
-
-                            <!-- Loading indicator -->
-                            <div v-if="chatLoading" class="flex justify-start">
-                                <div class="bg-redwood-card border border-redwood-border rounded-2xl rounded-tl-none px-4 py-3 flex items-center space-x-2">
-                                    <div class="flex space-x-1">
-                                        <div class="w-1.5 h-1.5 bg-redwood-secondary rounded-full animate-bounce" style="animation-delay: 0ms"></div>
-                                        <div class="w-1.5 h-1.5 bg-redwood-secondary rounded-full animate-bounce" style="animation-delay: 150ms"></div>
-                                        <div class="w-1.5 h-1.5 bg-redwood-secondary rounded-full animate-bounce" style="animation-delay: 300ms"></div>
-                                    </div>
-                                    <span class="text-[10px] text-redwood-muted uppercase font-bold tracking-tighter">AI is thinking...</span>
-                                </div>
-                            </div>
-                        </div>
-
-                        <!-- Input Area -->
-                        <div class="p-4 bg-white/5 border-t border-redwood-border">
-                            <form @submit.prevent="sendChatMessage" class="flex items-center space-x-3">
-                                <input v-model="chatInput" type="text" placeholder="Ask about OCI-DEMO (architecture, logs, costs)..." 
-                                       class="flex-1 bg-redwood-bg border border-redwood-border rounded-xl px-4 py-2.5 text-sm text-redwood-text focus:outline-none focus:border-redwood-secondary transition-all shadow-inner"
-                                       :disabled="chatLoading">
-                                <button type="submit" :disabled="!chatInput.trim() || chatLoading" 
-                                        class="bg-redwood-secondary hover:brightness-110 disabled:opacity-30 text-white w-10 h-10 rounded-xl flex items-center justify-center transition-all shadow-lg">
-                                    <i class="fas fa-paper-plane"></i>
-                                </button>
-                            </form>
-                            <div class="mt-2 text-center">
-                                <p class="text-[9px] text-redwood-muted italic">Powered by OCI Generative AI & RAG over project baseline.</p>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-
-                <!-- Incident Center (C13) -->
-                <div v-if="currentView === 'incident'" class="max-w-5xl mx-auto space-y-6">
-                    <div class="bg-redwood-card rounded-xl border border-redwood-border overflow-hidden shadow-2xl">
-                        <div class="p-6 border-b border-redwood-border bg-white/5 flex items-center justify-between">
-                            <div class="flex items-center space-x-3">
-                                <i class="fas fa-ambulance text-redwood-primary text-2xl"></i>
-                                <h3 class="text-xl font-bold text-redwood-text">Automated Incident Management</h3>
-                            </div>
-                            <span class="text-[10px] bg-redwood-primary text-white px-2 py-1 rounded-full font-bold uppercase tracking-widest">Serverless</span>
-                        </div>
-                        <div class="p-8">
-                            <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
-                                <div class="bg-redwood-bg p-5 rounded-xl border border-redwood-border text-center space-y-3">
-                                    <i class="fas fa-bell text-yellow-500 text-xl"></i>
-                                    <h5 class="font-bold text-sm">1. Detection</h5>
-                                    <p class="text-xs text-redwood-muted">Log Analytics or APM fires an alert</p>
-                                </div>
-                                <div class="bg-redwood-bg p-5 rounded-xl border border-redwood-border text-center space-y-3">
-                                    <i class="fas fa-bolt text-blue-400 text-xl"></i>
-                                    <h5 class="font-bold text-sm">2. Trigger</h5>
-                                    <p class="text-xs text-redwood-muted">OCI Event invokes Incident Handler function</p>
-                                </div>
-                                <div class="bg-redwood-bg p-5 rounded-xl border border-redwood-border text-center space-y-3">
-                                    <i class="fas fa-shield-alt text-redwood-success text-xl"></i>
-                                    <h5 class="font-bold text-sm">3. Response</h5>
-                                    <p class="text-xs text-redwood-muted">Enriched incident data pushed to Splunk</p>
-                                </div>
-                            </div>
-                            <div class="mt-8 pt-8 border-t border-redwood-border flex flex-col items-center">
-                                <div v-if="incidentStatus === 'success'" class="mb-4 p-3 bg-redwood-success/20 border border-redwood-success rounded-lg text-redwood-success text-xs font-bold animate-fade-in">
-                                    <i class="fas fa-check-circle mr-2"></i> Incident Response Flow Verified: Data Forwarded to Splunk.
-                                </div>
-                                <div class="flex space-x-4">
-                                    <button @click="runComponentAction('deploy', 'c13')" class="bg-redwood-card border border-redwood-border hover:bg-redwood-border text-redwood-text px-6 py-2 rounded-lg text-sm font-bold transition-all">
-                                        <i class="fas fa-cog mr-2"></i> Configure Automation
-                                    </button>
-                                    <button @click="triggerIncidentSimulation" :disabled="incidentLoading" class="bg-redwood-primary hover:brightness-110 disabled:opacity-50 text-white px-6 py-2 rounded-lg text-sm font-bold transition-all shadow-lg">
-                                        <i class="fas fa-bolt mr-2" :class="{'animate-pulse': incidentLoading}"></i> 
-                                        {{ incidentLoading ? 'Processing...' : 'Trigger Simulation' }}
-                                    </button>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-
-                <!-- FinOps Center (C14) -->
-                <div v-if="currentView === 'finops'" class="max-w-6xl mx-auto space-y-6">
-                    <div class="bg-redwood-card rounded-xl border border-redwood-border overflow-hidden shadow-2xl">
-                        <div class="p-6 border-b border-redwood-border bg-white/5 flex items-center justify-between">
-                            <div class="flex items-center space-x-3">
-                                <i class="fas fa-chart-line text-redwood-success text-2xl"></i>
-                                <h3 class="text-xl font-bold text-redwood-text">Advanced FinOps & Governance</h3>
-                            </div>
-                            <button @click="fetchFinopsData" class="bg-redwood-bg border border-redwood-border p-2 rounded hover:bg-redwood-card text-redwood-muted transition">
-                                <i class="fas fa-sync-alt"></i>
-                            </button>
-                        </div>
-                        <div v-if="finopsData" class="p-6 grid grid-cols-1 lg:grid-cols-2 gap-6">
-                            <div class="bg-redwood-bg p-6 rounded-xl border border-redwood-border space-y-4">
-                                <h4 class="font-bold text-sm uppercase tracking-widest text-redwood-muted">Monthly Budget Status</h4>
-                                <div class="flex items-end justify-between">
-                                    <span class="text-3xl font-bold text-redwood-text">
-                                        ${{ finopsData.summary.actual_spend.toFixed(2) }} 
-                                        <span class="text-sm text-redwood-muted font-normal">/ ${{ finopsData.summary.monthly_budget.toFixed(2) }}</span>
-                                    </span>
-                                    <span :class="finopsData.summary.status === 'on_track' ? 'text-redwood-success' : 'text-redwood-primary'" class="text-xs font-bold uppercase tracking-tighter">
-                                        <i :class="finopsData.summary.status === 'on_track' ? 'fas fa-caret-down' : 'fas fa-caret-up'" class="mr-1"></i> 
-                                        {{ finopsData.summary.status.replace('_', ' ') }}
-                                    </span>
-                                </div>
-                                <div class="w-full bg-redwood-sidebar rounded-full h-2 border border-redwood-border overflow-hidden">
-                                    <div :class="finopsData.summary.status === 'on_track' ? 'bg-redwood-success' : 'bg-redwood-primary'" 
-                                         class="h-full transition-all duration-1000" 
-                                         :style="{width: Math.min((finopsData.summary.actual_spend / finopsData.summary.monthly_budget * 100), 100) + '%'}"></div>
-                                </div>
-                            </div>
-                            <div class="bg-redwood-bg p-6 rounded-xl border border-redwood-border space-y-4">
-                                <h4 class="font-bold text-sm uppercase tracking-widest text-redwood-muted">Current Forecast (Month)</h4>
-                                <div class="flex items-center justify-between">
-                                    <span class="text-2xl font-bold text-redwood-text">${{ finopsData.summary.forecast_spend.toFixed(2) }}</span>
-                                    <div class="text-right">
-                                        <div class="text-[10px] text-redwood-muted uppercase">Data Source</div>
-                                        <div class="text-xs text-redwood-secondary font-bold">OCI Usage API</div>
-                                    </div>
-                                </div>
-                                <p class="text-xs text-redwood-muted leading-relaxed">Forecasted monthly spend based on historical patterns and current infrastructure run-rate.</p>
-                            </div>
-                        </div>
-                        <div v-else class="p-12 text-center text-redwood-muted">
-                            <i class="fas fa-spinner fa-spin text-2xl mb-3"></i>
-                            <p>Querying OCI Usage and Budget APIs...</p>
-                        </div>
-                        <div class="p-6 bg-white/5 border-t border-redwood-border text-center">
-                            <button @click="runComponentAction('deploy', 'c14')" class="bg-redwood-secondary hover:brightness-110 text-white px-6 py-2 rounded-lg text-sm font-bold transition-all shadow-lg">
-                                <i class="fas fa-microscope mr-2"></i> Update FinOps Policies
-                            </button>
-                        </div>
-                    </div>
-                </div>
-
-                <!-- Database Security (C15) -->
-                <div v-if="currentView === 'db-sec'" class="max-w-5xl mx-auto space-y-6">
-                    <div class="bg-redwood-card rounded-xl border border-redwood-border overflow-hidden shadow-2xl">
-                        <div class="p-6 border-b border-redwood-border bg-white/5 flex items-center justify-between">
-                            <div class="flex items-center space-x-3">
-                                <i class="fas fa-user-shield text-indigo-400 text-2xl"></i>
-                                <h3 class="text-xl font-bold text-redwood-text">Autonomous Database Hardening</h3>
-                            </div>
-                            <div class="flex items-center space-x-2">
-                                <span :class="dbSecData?.report.status === 'active' ? 'bg-redwood-success' : 'bg-redwood-muted'" class="w-2 h-2 rounded-full"></span>
-                                <span class="text-xs text-redwood-muted">
-                                    {{ dbSecData?.report.status === 'active' ? 'Data Safe Connected' : 'Data Safe Disconnected' }}
-                                </span>
-                            </div>
-                        </div>
-                        <div class="p-8">
-                            <div v-if="dbSecData" class="bg-redwood-bg rounded-xl border border-redwood-border p-6 mb-6">
-                                <h4 class="text-sm font-bold text-redwood-text mb-4 uppercase tracking-widest opacity-70">Security Posture Overview</h4>
-                                <div class="grid grid-cols-1 md:grid-cols-2 gap-8">
-                                    <div class="space-y-4">
-                                        <div class="flex justify-between items-center text-xs">
-                                            <span class="text-redwood-muted">Sensitive Data Discovery</span>
-                                            <span :class="dbSecData.report.sensitive_columns_found > 0 ? 'text-yellow-400' : 'text-redwood-success'" class="font-bold">
-                                                {{ dbSecData.report.sensitive_columns_found }} Columns Found
-                                            </span>
-                                        </div>
-                                        <div class="flex justify-between items-center text-xs">
-                                            <span class="text-redwood-muted">Configuration Assessment</span>
-                                            <span :class="dbSecData.report.high_risk_findings > 0 ? 'text-redwood-primary' : 'text-redwood-success'" class="font-bold">
-                                                {{ dbSecData.report.high_risk_findings }} High Risk
-                                            </span>
-                                        </div>
-                                        <div class="flex justify-between items-center text-xs">
-                                            <span class="text-redwood-muted">Activity Auditing</span>
-                                            <span class="text-redwood-success font-bold">Active</span>
-                                        </div>
-                                        <div class="pt-4 mt-4 border-t border-redwood-border/50">
-                                            <h5 class="text-[10px] font-bold text-redwood-muted uppercase mb-2">Health Metrics</h5>
-                                            <div class="flex items-center justify-between">
-                                                <span class="text-[10px] text-redwood-text">CPU Load</span>
-                                                <span class="text-xs font-mono text-redwood-secondary">{{ dbSecData.performance.cpu_utilization_pct }}%</span>
-                                            </div>
-                                        </div>
-                                    </div>
-                                    <div class="bg-redwood-card/50 rounded-lg p-4 border border-redwood-border flex flex-col">
-                                        <div class="flex-1 flex flex-col items-center justify-center">
-                                            <i :class="dbSecData.report.status === 'active' ? 'fas fa-shield-check text-redwood-success' : 'fas fa-lock text-redwood-muted'" class="text-4xl mb-3 opacity-80"></i>
-                                            <p class="text-[10px] text-redwood-muted text-center italic">
-                                                {{ dbSecData.report.status === 'active' ? 'Latest scan completed successfully.' : 'Register ATP with OCI Data Safe to populate this scorecard.' }}
-                                            </p>
-                                        </div>
-                                        <div v-if="dbSecData.report.last_scan" class="text-[9px] text-redwood-muted text-right mt-2">Last scan: {{ dbSecData.report.last_scan }}</div>
-                                    </div>
-                                </div>
-                            </div>
-                            <div v-else class="p-12 text-center text-redwood-muted">
-                                <i class="fas fa-spinner fa-spin text-2xl mb-3"></i>
-                                <p>Querying Data Safe and Performance Metrics...</p>
-                            </div>
-                            <div class="text-center">
-                                <button @click="runComponentAction('deploy', 'c15')" class="bg-redwood-secondary hover:brightness-110 text-white px-6 py-2 rounded-lg text-sm font-bold transition-all shadow-lg">
-                                    <i class="fas fa-shield-virus mr-2"></i> Update Security Policies
-                                </button>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-
-                <!-- OKE Monitoring View -->
-                <div v-if="currentView === 'oke-mon'" class="max-w-6xl mx-auto space-y-6">
-                    <div class="bg-gray-800 rounded-xl border border-gray-700 overflow-hidden shadow-2xl">
-                        <div class="p-6 border-b border-gray-700 bg-gray-800/50 flex justify-between items-center">
-                            <div class="flex items-center space-x-3">
-                                <i class="fas fa-microchip text-blue-400 text-xl"></i>
-                                <h3 class="text-xl font-bold text-white">OKE Cluster Insights</h3>
-                            </div>
-                            <div class="flex items-center space-x-3">
-                                <button @click="fetchOkeLogs" class="bg-gray-700 hover:bg-gray-600 text-white px-3 py-1.5 rounded text-xs transition">
-                                    <i class="fas fa-sync-alt mr-1"></i> Refresh Logs
-                                </button>
-                                <span class="text-[10px] bg-blue-900 text-blue-300 px-2 py-0.5 rounded border border-blue-700">Real-time Log Analytics</span>
-                            </div>
-                        </div>
-                        
-                        <div class="p-6">
-                            <div v-if="okeLogs.length === 0" class="h-64 flex flex-col items-center justify-center space-y-3">
-                                <i class="fas fa-clipboard-check text-4xl text-gray-700"></i>
-                                <p class="text-gray-500">No OKE errors detected in the last hour.</p>
-                            </div>
-                            <div v-else class="space-y-4">
-                                <div v-for="(log, idx) in okeLogs" :key="idx" class="bg-gray-900 rounded-lg border-l-4 border-red-500 p-4 font-mono text-xs">
-                                    <div class="flex justify-between text-gray-500 mb-2">
-                                        <span>{{ log.time }}</span>
-                                        <span class="uppercase font-bold text-red-500">ERROR</span>
-                                    </div>
-                                    <p class="text-gray-300 leading-relaxed">{{ log.message }}</p>
-                                    <div class="mt-2 flex space-x-3 text-[10px] text-gray-600">
-                                        <span>Entity: {{ log.entity }}</span>
-                                        <span>Source: {{ log.logSource }}</span>
-                                    </div>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-
-                <!-- Attack Lab View -->
-                <div v-if="currentView === 'attack-lab'" class="max-w-6xl mx-auto space-y-6">
-
-                    <!-- Attack Platform Status Bar -->
-                    <div class="bg-gray-800 rounded-xl border border-gray-700 p-4 space-y-3">
-                        <!-- HexStrike -->
-                        <div class="flex items-center justify-between">
-                            <div class="flex items-center space-x-3">
-                                <i class="fas fa-skull-crossbones text-red-400"></i>
-                                <span class="text-sm font-bold text-white">HexStrike (Kali VM)</span>
-                                <span v-if="hexstrikeStatus.status === 'connected'" class="flex items-center text-xs text-green-400">
-                                    <span class="w-2 h-2 bg-green-400 rounded-full mr-1 animate-pulse"></span> Connected
-                                </span>
-                                <span v-else-if="hexstrikeStatus.status === 'unreachable'" class="flex items-center text-xs text-red-400">
-                                    <span class="w-2 h-2 bg-red-500 rounded-full mr-1"></span> Unreachable
-                                </span>
-                                <span v-else class="flex items-center text-xs text-gray-500">
-                                    <span class="w-2 h-2 bg-gray-500 rounded-full mr-1"></span> Not Configured
-                                </span>
-                            </div>
-                            <div class="flex items-center space-x-3 text-xs">
-                                <span v-if="hexstrikeStatus.url" class="text-gray-400 font-mono">{{ hexstrikeStatus.url }}</span>
-                            </div>
-                        </div>
-                        <!-- Caldera -->
-                        <div class="flex items-center justify-between border-t border-gray-700 pt-3">
-                            <div class="flex items-center space-x-3">
-                                <i class="fas fa-spider text-cyan-400"></i>
-                                <span class="text-sm font-bold text-white">MITRE Caldera</span>
-                                <span v-if="calderaStatus.status === 'connected'" class="flex items-center text-xs text-green-400">
-                                    <span class="w-2 h-2 bg-green-400 rounded-full mr-1 animate-pulse"></span> Connected
-                                </span>
-                                <span v-else-if="calderaStatus.status === 'unreachable'" class="flex items-center text-xs text-red-400">
-                                    <span class="w-2 h-2 bg-red-500 rounded-full mr-1"></span> Unreachable
-                                </span>
-                                <span v-else class="flex items-center text-xs text-gray-500">
-                                    <span class="w-2 h-2 bg-gray-500 rounded-full mr-1"></span> Not Configured
-                                </span>
-                                <span v-if="calderaStatus.agent_count > 0" class="text-[10px] bg-cyan-900/40 text-cyan-400 px-2 py-0.5 rounded border border-cyan-800">
-                                    <i class="fas fa-robot mr-1"></i>{{ calderaStatus.agent_count }} agent{{ calderaStatus.agent_count !== 1 ? 's' : '' }}
-                                </span>
-                            </div>
-                            <div class="flex items-center space-x-3 text-xs">
-                                <span v-if="calderaStatus.url" class="text-gray-400 font-mono">{{ calderaStatus.url }}</span>
-                            </div>
-                        </div>
-                        <!-- OpenAEV -->
-                        <div class="flex items-center justify-between border-t border-gray-700 pt-3">
-                            <div class="flex items-center space-x-3">
-                                <i class="fas fa-shield-virus text-amber-400"></i>
-                                <span class="text-sm font-bold text-white">OpenAEV</span>
-                                <span v-if="openaevStatus.status === 'connected'" class="flex items-center text-xs text-green-400">
-                                    <span class="w-2 h-2 bg-green-400 rounded-full mr-1 animate-pulse"></span> Connected
-                                </span>
-                                <span v-else-if="openaevStatus.status === 'unreachable'" class="flex items-center text-xs text-red-400">
-                                    <span class="w-2 h-2 bg-red-500 rounded-full mr-1"></span> Unreachable
-                                </span>
-                                <span v-else class="flex items-center text-xs text-gray-500">
-                                    <span class="w-2 h-2 bg-gray-500 rounded-full mr-1"></span> Not Configured
-                                </span>
-                            </div>
-                            <div class="flex items-center space-x-3 text-xs">
-                                <span v-if="openaevStatus.url" class="text-gray-400 font-mono">{{ openaevStatus.url }}</span>
-                                <a v-if="openaevStatus.url && openaevStatus.status === 'connected'" :href="openaevStatus.url" target="_blank"
-                                   class="bg-amber-700 hover:bg-amber-600 text-white px-2 py-0.5 rounded text-xs transition">
-                                    <i class="fas fa-external-link-alt mr-1"></i>Console
-                                </a>
-                            </div>
-                        </div>
-                        <!-- Refresh button -->
-                        <div class="flex justify-end border-t border-gray-700 pt-2">
-                            <button @click="fetchHexstrikeHealth(); fetchCalderaHealth(); fetchOpenaevHealth()" class="bg-gray-700 hover:bg-gray-600 text-white px-3 py-1 rounded text-xs transition">
-                                <i class="fas fa-sync-alt mr-1"></i>Refresh Status
-                            </button>
-                        </div>
-                    </div>
-
-                    <!-- Pipeline Visualization -->
-                    <div class="bg-gray-800 rounded-xl border border-gray-700 p-5">
-                        <h4 class="text-xs font-bold uppercase text-gray-500 mb-3">Detection Pipeline</h4>
-                        <div class="flex items-center justify-between text-xs">
-                            <div class="flex flex-col items-center space-y-1">
-                                <div class="w-10 h-10 rounded-full bg-red-900 border border-red-500 flex items-center justify-center"><i class="fas fa-crosshairs text-red-400"></i></div>
-                                <span class="text-gray-400">Attack</span>
-                            </div>
-                            <div class="flex-1 h-px bg-gray-600 mx-2 relative"><i class="fas fa-chevron-right text-gray-500 absolute right-0 -top-1.5"></i></div>
-                            <div class="flex flex-col items-center space-y-1">
-                                <div class="w-10 h-10 rounded-full bg-yellow-900 border border-yellow-500 flex items-center justify-center"><i class="fas fa-file-alt text-yellow-400"></i></div>
-                                <span class="text-gray-400">Logs</span>
-                            </div>
-                            <div class="flex-1 h-px bg-gray-600 mx-2 relative"><i class="fas fa-chevron-right text-gray-500 absolute right-0 -top-1.5"></i></div>
-                            <div class="flex flex-col items-center space-y-1">
-                                <div class="w-10 h-10 rounded-full bg-blue-900 border border-blue-500 flex items-center justify-center"><i class="fas fa-search text-blue-400"></i></div>
-                                <span class="text-gray-400">Log Analytics</span>
-                            </div>
-                            <div class="flex-1 h-px bg-gray-600 mx-2 relative"><i class="fas fa-chevron-right text-gray-500 absolute right-0 -top-1.5"></i></div>
-                            <div class="flex flex-col items-center space-y-1">
-                                <div class="w-10 h-10 rounded-full bg-orange-900 border border-orange-500 flex items-center justify-center"><i class="fas fa-bell text-orange-400"></i></div>
-                                <span class="text-gray-400">Alarm</span>
-                            </div>
-                            <div class="flex-1 h-px bg-gray-600 mx-2 relative"><i class="fas fa-chevron-right text-gray-500 absolute right-0 -top-1.5"></i></div>
-                            <div class="flex flex-col items-center space-y-1">
-                                <div class="w-10 h-10 rounded-full bg-purple-900 border border-purple-500 flex items-center justify-center"><i class="fas fa-stream text-purple-400"></i></div>
-                                <span class="text-gray-400">Streaming</span>
-                            </div>
-                            <div class="flex-1 h-px bg-gray-600 mx-2 relative"><i class="fas fa-chevron-right text-gray-500 absolute right-0 -top-1.5"></i></div>
-                            <div class="flex flex-col items-center space-y-1">
-                                <div class="w-10 h-10 rounded-full bg-green-900 border border-green-500 flex items-center justify-center"><i class="fas fa-database text-green-400"></i></div>
-                                <span class="text-gray-400">Splunk</span>
-                            </div>
-                        </div>
-                    </div>
-
-                    <!-- Campaign Cards -->
-                    <div>
-                        <div class="flex items-center justify-between mb-4">
-                            <h3 class="text-lg font-bold text-white"><i class="fas fa-crosshairs text-red-400 mr-2"></i>Attack Campaigns</h3>
-                            <button @click="generateAttackLogs" class="bg-indigo-600 hover:bg-indigo-700 text-white px-4 py-2 rounded text-sm transition">
-                                <i class="fas fa-cogs mr-1"></i> Generate All Logs
-                            </button>
-                        </div>
-                        <div v-if="attackCampaigns.length === 0" class="text-gray-500 text-center py-8">Loading campaigns...</div>
-                        <div v-else class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
-                            <div v-for="c in attackCampaigns" :key="c.id" class="bg-gray-800 rounded-lg border border-gray-700 overflow-hidden hover:border-red-500/30 transition">
-                                <div class="p-4 border-b border-gray-700">
-                                    <div class="flex items-start justify-between mb-2">
-                                        <h4 class="font-bold text-white text-sm">{{ c.name }}</h4>
-                                        <span :class="severityClass(c.severity)" class="text-[10px] px-2 py-0.5 rounded border uppercase font-bold">{{ c.severity }}</span>
-                                    </div>
-                                    <div class="flex flex-wrap gap-1 mb-3">
-                                        <span v-for="tactic in c.mitre_tactics" :key="tactic" class="text-[10px] bg-red-900/30 text-red-400 px-1.5 py-0.5 rounded border border-red-800">{{ tactic.replace('_', ' ') }}</span>
-                                    </div>
-                                    <p class="text-xs text-gray-400 leading-relaxed">{{ c.description }}</p>
-                                </div>
-                                <div class="p-3 bg-gray-900/50">
-                                    <div v-if="c.mitre_techniques && c.mitre_techniques.length > 0" class="mb-2">
-                                        <span class="text-[10px] text-gray-500 uppercase">MITRE: </span>
-                                        <span v-for="t in c.mitre_techniques" :key="t" class="text-[10px] font-mono text-gray-400 mr-1">{{ t }}</span>
-                                    </div>
-                                    <div v-if="c.expected_detections && c.expected_detections.length > 0" class="mb-3">
-                                        <span class="text-[10px] text-gray-500 uppercase">Expected Alarms: </span>
-                                        <span v-for="d in c.expected_detections" :key="d" class="text-[10px] bg-orange-900/30 text-orange-400 px-1.5 py-0.5 rounded mr-1">{{ d }}</span>
-                                    </div>
-                                    <div class="flex items-center gap-1 mb-2">
-                                        <span v-if="c.mode === 'embedded'" class="text-[10px] bg-blue-900/40 text-blue-400 px-1.5 py-0.5 rounded border border-blue-800">embedded</span>
-                                        <span v-else-if="c.mode === 'hexstrike'" class="text-[10px] bg-purple-900/40 text-purple-400 px-1.5 py-0.5 rounded border border-purple-800">hexstrike</span>
-                                        <span v-else-if="c.mode === 'caldera'" class="text-[10px] bg-cyan-900/40 text-cyan-400 px-1.5 py-0.5 rounded border border-cyan-800">caldera</span>
-                                        <span v-else class="text-[10px] bg-gray-700 text-gray-400 px-1.5 py-0.5 rounded border border-gray-600">script</span>
-                                    </div>
-                                    <div class="flex gap-2">
-                                        <button @click="runAttackCampaign(c.id)" :disabled="attackRunningIds[c.id]"
-                                                :class="attackRunningIds[c.id] ? 'bg-gray-600 cursor-not-allowed' : 'bg-red-600 hover:bg-red-700'"
-                                                class="flex-1 text-white py-2 rounded text-xs font-bold transition">
-                                            <template v-if="attackRunningIds[c.id]">
-                                                <i class="fas fa-cog fa-spin mr-1"></i> Running...
-                                            </template>
-                                            <template v-else>
-                                                <i class="fas fa-play mr-1"></i> Run Campaign
-                                            </template>
-                                        </button>
-                                        <button v-if="c.mode === 'hexstrike' && hexstrikeStatus.status === 'connected'"
-                                                @click="runAttackCampaign(c.id)"
-                                                :disabled="attackRunningIds[c.id]"
-                                                class="bg-purple-600 hover:bg-purple-700 disabled:opacity-50 text-white py-2 px-3 rounded text-xs font-bold transition"
-                                                title="Run via Kali VM">
-                                            <i class="fas fa-skull-crossbones"></i>
-                                        </button>
-                                        <button v-if="c.mode === 'caldera' && calderaStatus.status === 'connected'"
-                                                @click="runAttackCampaign(c.id)"
-                                                :disabled="attackRunningIds[c.id]"
-                                                class="bg-cyan-600 hover:bg-cyan-700 disabled:opacity-50 text-white py-2 px-3 rounded text-xs font-bold transition"
-                                                title="Run via Caldera">
-                                            <i class="fas fa-spider"></i>
-                                        </button>
-                                    </div>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-
-                    <!-- Detection Feed -->
-                    <div class="bg-gray-800 rounded-xl border border-gray-700 overflow-hidden">
-                        <div class="px-4 py-3 border-b border-gray-700 bg-gray-800/50 flex justify-between items-center">
-                            <h3 class="font-bold text-white"><i class="fas fa-satellite-dish text-orange-400 mr-2"></i>Detection Feed</h3>
-                            <div class="flex items-center space-x-3">
-                                <span class="text-[10px] text-gray-500">Auto-refresh 30s</span>
-                                <button @click="fetchDetectionFeed" class="bg-gray-700 hover:bg-gray-600 text-white px-3 py-1.5 rounded text-xs transition">
-                                    <i class="fas fa-sync-alt mr-1"></i>Refresh
-                                </button>
-                            </div>
-                        </div>
-                        <div v-if="detectionFeed.length === 0" class="p-8 text-center text-gray-500">
-                            <i class="fas fa-shield-alt text-4xl text-gray-700 mb-3 block"></i>
-                            No detection alerts in the last hour. Run a campaign to generate events.
-                        </div>
-                        <div v-else class="divide-y divide-gray-700 max-h-80 overflow-auto">
-                            <div v-for="(det, idx) in detectionFeed" :key="idx" class="px-4 py-3 flex items-center justify-between hover:bg-gray-700/30 transition">
-                                <div class="flex items-center space-x-3">
-                                    <i class="fas fa-exclamation-triangle text-orange-400 text-sm"></i>
-                                    <div>
-                                        <span class="text-sm text-gray-200">{{ det.rule_name || det.title || 'Detection' }}</span>
-                                        <div class="flex items-center space-x-2 mt-0.5">
-                                            <span v-if="det.severity" :class="severityClass(det.severity)" class="text-[10px] px-1.5 py-0.5 rounded border">{{ det.severity }}</span>
-                                            <span class="text-[10px] text-gray-500">{{ det.time || '' }}</span>
-                                        </div>
-                                    </div>
-                                </div>
-                                <span v-if="det.source" class="text-[10px] bg-gray-900 px-2 py-0.5 rounded border border-gray-700 text-gray-400">{{ det.source }}</span>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-
-                <!-- Network Visualizer -->
-                <div v-show="currentView === 'network'" class="h-full flex flex-col">
-                    <div class="bg-redwood-card rounded-xl border border-redwood-border h-full overflow-hidden relative shadow-2xl flex flex-col">
-                        <div class="p-4 border-b border-redwood-border bg-white/5 flex justify-between items-center z-10">
-                            <h3 class="font-bold text-redwood-text"><i class="fas fa-project-diagram mr-2 text-redwood-secondary"></i>VCN Flow Visualizer</h3>
-                            <button @click="fetchNetworkFlows" class="text-xs bg-redwood-bg border border-redwood-border px-3 py-1 rounded hover:bg-redwood-border transition">
-                                <i class="fas fa-sync-alt mr-1"></i> Refresh Flows
-                            </button>
-                        </div>
-                        <div class="flex-1 relative bg-redwood-bg">
-                            <div v-if="!networkData" class="absolute inset-0 flex items-center justify-center text-redwood-muted">
-                                <p><i class="fas fa-spinner fa-spin mr-2"></i>Loading flow logs...</p>
-                            </div>
-                            <svg id="networkSvg" class="w-full h-full"></svg>
-                        </div>
-                    </div>
-                </div>
-
-                <!-- Graph View (Hierarchical DAG) -->
-                <div v-show="currentView === 'graph'" class="min-h-[680px]">
-                    <div class="bg-gray-800 rounded-lg border border-gray-700 min-h-[680px] overflow-hidden relative">
-                        <div class="absolute top-4 left-4 z-10 flex space-x-4 text-xs bg-gray-900/80 backdrop-blur px-3 py-2 rounded-lg">
-                            <span class="flex items-center"><span class="w-3 h-3 rounded-full mr-1.5" style="background:#22c55e"></span>Deployed</span>
-                            <span class="flex items-center"><span class="w-3 h-3 rounded-full mr-1.5" style="background:#eab308"></span>Deploying</span>
-                            <span class="flex items-center"><span class="w-3 h-3 rounded-full mr-1.5" style="background:#ef4444"></span>Failed</span>
-                            <span class="flex items-center"><span class="w-3 h-3 rounded-full mr-1.5" style="background:#64748b"></span>Not Deployed</span>
-                        </div>
-                        <svg ref="graphSvg" class="w-full" style="height:680px"></svg>
-                    </div>
-                </div>
-
-                <!-- Logs View -->
-                <div v-if="currentView === 'logs'" class="h-full flex flex-col">
-                    <div class="mb-4 flex space-x-2">
-                        <select v-model="selectedTaskId" @change="loadSelectedTask" class="bg-gray-800 border border-gray-700 rounded px-3 py-2 text-sm text-white flex-1 focus:outline-none focus:border-teal-500">
-                            <option value="">Select a task...</option>
-                            <option v-for="t in recentTasks" :key="t.task_id" :value="t.task_id">
-                                {{ t.task_id }} ({{ t.status }})
-                            </option>
-                        </select>
-                        <button @click="connectWebSocket(selectedTaskId)" :disabled="!selectedTaskId" class="bg-teal-600 hover:bg-teal-700 disabled:opacity-50 px-4 py-2 rounded text-white text-sm transition">
-                            <i class="fas fa-plug mr-1"></i>Stream
-                        </button>
-                        <button
-                            @click="cancelSelectedTask"
-                            :disabled="!selectedTaskIsActive"
-                            class="bg-red-700 hover:bg-red-600 disabled:opacity-50 px-4 py-2 rounded text-white text-sm transition"
-                        >
-                            <i class="fas fa-stop mr-1"></i>Cancel Task
-                        </button>
-                        <button @click="toggleAutoScroll" :class="{'text-teal-400 border-teal-600': autoScroll, 'text-gray-400 border-gray-700': !autoScroll}" class="bg-gray-800 border px-3 py-2 rounded transition">
-                            <i class="fas fa-arrow-down"></i>
-                        </button>
-                    </div>
-                    <div class="flex items-center space-x-2 mb-2 text-xs">
-                        <span v-if="wsConnected" class="text-green-400"><i class="fas fa-circle text-[8px] mr-1"></i>WebSocket connected</span>
-                        <span v-else class="text-gray-500"><i class="fas fa-circle text-[8px] mr-1"></i>Disconnected</span>
-                        <span v-if="wsTaskDone" class="text-gray-400">(task {{ wsTaskStatus }})</span>
-                    </div>
-                    <div class="mb-3 rounded-lg border border-gray-700 bg-gray-800/70 p-3">
-                        <div class="mb-2 text-[11px] uppercase tracking-wider text-gray-400">Event Simulator</div>
-                        <div class="flex flex-wrap gap-2">
-                            <button @click="runConsoleSimulation('alarm')" :disabled="consoleEventBusy.alarm" class="bg-indigo-600 hover:bg-indigo-700 disabled:opacity-50 px-3 py-1.5 rounded text-xs text-white transition">
-                                <i class="fas fa-bell mr-1"></i> Create Alarm
-                            </button>
-                            <button @click="runConsoleSimulation('stress')" :disabled="consoleEventBusy.stress" class="bg-orange-600 hover:bg-orange-700 disabled:opacity-50 px-3 py-1.5 rounded text-xs text-white transition">
-                                <i class="fas fa-bolt mr-1"></i> {{ stressStatus.running ? 'Stop Stress' : 'Start Stress' }}
-                            </button>
-                            <button @click="runConsoleSimulation('attackLogs')" :disabled="consoleEventBusy.attackLogs" class="bg-purple-600 hover:bg-purple-700 disabled:opacity-50 px-3 py-1.5 rounded text-xs text-white transition">
-                                <i class="fas fa-shield-halved mr-1"></i> Generate Attack Logs
-                            </button>
-                            <button @click="runConsoleSimulation('incident')" :disabled="consoleEventBusy.incident" class="bg-red-600 hover:bg-red-700 disabled:opacity-50 px-3 py-1.5 rounded text-xs text-white transition">
-                                <i class="fas fa-triangle-exclamation mr-1"></i> Trigger Incident
-                            </button>
-                        </div>
-                        <div v-if="attackCampaigns.length > 0" class="mt-2 flex flex-wrap gap-2">
-                            <button
-                                v-for="c in attackCampaigns.slice(0, 3)"
-                                :key="`console-${c.id}`"
-                                @click="runConsoleSimulation('campaign', c.id)"
-                                :disabled="consoleEventBusy[c.id]"
-                                class="bg-gray-700 hover:bg-gray-600 disabled:opacity-50 px-3 py-1.5 rounded text-xs text-gray-200 transition"
-                            >
-                                <i class="fas fa-crosshairs mr-1"></i>{{ c.name }}
-                            </button>
-                        </div>
-                    </div>
-                    <div ref="logContainer" class="flex-1 bg-black rounded p-4 overflow-auto border border-gray-700 shadow-inner log-viewer">
-                        <pre class="console-font text-xs text-green-400 whitespace-pre-wrap" v-html="parsedLogs || 'No logs loaded. Start a task or select one from the dropdown.'"></pre>
-                    </div>
-                </div>
-
-                <!-- Task History View -->
-                <div v-if="currentView === 'tasks'" class="max-w-5xl mx-auto">
-                    <div class="bg-gray-800 rounded-lg border border-gray-700 overflow-hidden">
-                        <div class="px-4 py-3 border-b border-gray-700 bg-gray-800/50 flex justify-between items-center">
-                            <h3 class="font-bold text-white">Task History</h3>
-                            <span class="text-xs text-gray-500">Last 50 tasks</span>
-                        </div>
-                        <div v-if="recentTasks.length === 0" class="p-8 text-center text-gray-500">No tasks yet.</div>
-                        <div v-else class="divide-y divide-gray-700 max-h-[70vh] overflow-auto">
-                            <div v-for="t in recentTasks" :key="t.task_id" class="px-4 py-3 flex items-center justify-between hover:bg-gray-700/30 transition cursor-pointer" @click="viewTaskLogs(t.task_id)">
-                                <div class="flex items-center space-x-3">
-                                    <i :class="actionIcon(t.action)" class="text-sm w-5 text-center"></i>
-                                    <div>
-                                        <span class="text-sm font-mono text-gray-300">{{ t.component }}</span>
-                                        <span class="text-xs text-gray-500 ml-2">{{ t.action }}</span>
-                                    </div>
-                                </div>
-                                <div class="flex items-center space-x-3">
-                                    <span class="text-xs text-gray-500">{{ formatTime(t.start_time) }}</span>
-                                    <span :class="taskStatusClass(t.status)" class="text-[10px] px-2 py-0.5 rounded border">{{ t.status }}</span>
-                                    <button
-                                        v-if="t.status === 'running' || t.status === 'pending'"
-                                        @click.stop="cancelTask(t.task_id)"
-                                        class="bg-red-700 hover:bg-red-600 text-white px-2 py-1 rounded text-[10px] transition"
-                                    >
-                                        Cancel
-                                    </button>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-
-                <!-- Config Status View -->
-                <div v-if="currentView === 'config'" class="max-w-4xl mx-auto space-y-6">
-                    <div v-for="(vars, section) in configStatus" :key="section" class="bg-gray-800 rounded-lg border border-gray-700 overflow-hidden">
-                        <div class="px-4 py-3 border-b border-gray-700 bg-gray-800/50">
-                            <h3 class="font-bold text-white">{{ section }}</h3>
-                        </div>
-                        <div class="divide-y divide-gray-700">
-                            <div v-for="v in vars" :key="v.name" class="px-4 py-2 flex items-center justify-between">
-                                <span class="text-sm font-mono text-gray-300">{{ v.name }}</span>
-                                <div class="flex items-center space-x-2">
-                                    <span v-if="v.set" class="text-xs text-gray-500 font-mono">{{ v.value }}</span>
-                                    <span :class="v.set ? 'bg-green-900 text-green-400 border-green-700' : 'bg-gray-900 text-gray-500 border-gray-700'" class="text-[10px] px-2 py-0.5 rounded border">
-                                        {{ v.set ? 'SET' : 'UNSET' }}
-                                    </span>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-                    <p v-if="Object.keys(configStatus).length === 0" class="text-gray-500 text-center py-8">Loading config status...</p>
-                </div>
-
-                <!-- DevOps Pipeline View -->
-                <div v-if="currentView === 'devops'" class="max-w-4xl mx-auto space-y-6">
-                    <div class="bg-gray-800 rounded-lg border border-gray-700 p-6">
-                        <div class="flex items-center justify-between mb-4">
-                            <h3 class="text-xl font-bold text-white"><i class="fas fa-code-branch mr-2 text-teal-400"></i>DevOps Pipeline</h3>
-                            <span :class="devopsStatus.configured ? 'bg-green-900 text-green-400 border-green-700' : 'bg-yellow-900 text-yellow-400 border-yellow-700'" class="text-xs px-3 py-1 rounded border">
-                                {{ devopsStatus.configured ? 'Configured' : 'Not Configured' }}
-                            </span>
-                        </div>
-                        <div v-if="devopsStatus.configured" class="grid grid-cols-1 md:grid-cols-2 gap-4">
-                            <div><span class="text-xs text-gray-500 uppercase">Project OCID</span><p class="text-sm font-mono text-gray-300 truncate">{{ devopsStatus.project_ocid }}</p></div>
-                            <div><span class="text-xs text-gray-500 uppercase">GitHub Repo</span><p class="text-sm text-teal-400"><a :href="devopsStatus.github_repo_url" target="_blank">{{ devopsStatus.github_repo_url }}</a></p></div>
-                        </div>
-                        <div v-else class="text-gray-400 text-sm">
-                            <p>No DevOps project configured.</p>
-                            <code class="block mt-2 bg-gray-900 p-3 rounded text-xs font-mono text-teal-400">bash scripts/devops/setup_devops_project.sh</code>
-                        </div>
-                    </div>
-                </div>
-
-                <!-- Architecture View -->
-                <div v-if="currentView === 'architecture'" class="max-w-6xl mx-auto space-y-6">
-                    <div class="bg-gray-800 rounded-lg border border-gray-700 overflow-hidden">
-                        <div class="px-4 py-3 border-b border-gray-700 bg-gray-800/50 flex justify-between items-center">
-                            <div class="flex items-center space-x-3">
-                                <h3 class="font-bold text-white"><i class="fas fa-sitemap mr-2 text-teal-400"></i>Architecture Diagrams</h3>
-                                <div class="flex space-x-1">
-                                    <button v-for="t in ['deployment', 'dependencies']" :key="t"
-                                            @click="fetchMermaidDiagram(t)"
-                                            :class="mermaidType === t ? 'bg-teal-600 text-white' : 'bg-gray-700 text-gray-400 hover:text-white'"
-                                            class="px-3 py-1 rounded text-xs capitalize transition">
-                                        {{ t }}
-                                    </button>
-                                </div>
-                            </div>
-                            <button @click="downloadDrawio" class="bg-indigo-600 hover:bg-indigo-700 text-white px-3 py-1.5 rounded text-xs transition">
-                                <i class="fas fa-download mr-1"></i>Download DrawIO
-                            </button>
-                        </div>
-                        <div class="p-6 min-h-[500px] bg-gray-900 flex items-center justify-center">
-                            <div v-if="!mermaidRendered && !mermaidDiagram" class="text-gray-500 text-sm">Loading diagram...</div>
-                            <div id="mermaid-container" class="w-full overflow-auto"></div>
-                        </div>
-                    </div>
-                </div>
-
-                <!-- Secrets View -->
-                <div v-if="currentView === 'secrets'" class="max-w-4xl mx-auto space-y-6">
-                    <div class="bg-gray-800 rounded-lg border border-gray-700 overflow-hidden">
-                        <div class="px-4 py-3 border-b border-gray-700 bg-gray-800/50 flex justify-between items-center">
-                            <div class="flex items-center space-x-3">
-                                <h3 class="font-bold text-white"><i class="fas fa-key mr-2 text-yellow-400"></i>Secrets Management</h3>
-                                <span class="text-[10px] bg-gray-900 px-2 py-0.5 rounded border border-gray-700 text-gray-500">{{ secretsList.length }} loaded</span>
-                            </div>
-                            <div class="flex items-center space-x-3">
-                                <button @click="fetchSecrets" :disabled="secretsLoading" class="bg-gray-700 hover:bg-gray-600 disabled:opacity-60 text-gray-200 px-3 py-1 rounded text-xs transition">
-                                    <i class="fas fa-sync-alt mr-1"></i>{{ secretsLoading ? 'Refreshing...' : 'Refresh' }}
-                                </button>
-                                <span class="text-xs text-gray-500">Values auto-hide after 30s</span>
-                            </div>
-                        </div>
-                        <div v-if="secretsLoading" class="p-8 text-center text-gray-500">Loading secrets...</div>
-                        <div v-else-if="secretsError" class="p-8 text-center space-y-3">
-                            <p class="text-sm text-red-400">Failed to load secrets: {{ secretsError }}</p>
-                            <button @click="fetchSecrets" class="bg-red-700 hover:bg-red-600 text-white px-3 py-1 rounded text-xs transition">Retry</button>
-                        </div>
-                        <div v-else-if="secretsLoaded && secretsList.length === 0" class="p-8 text-center text-gray-500">
-                            No secrets discovered from the current runtime environment.
-                        </div>
-                        <div v-else class="divide-y divide-gray-700">
-                            <div v-for="s in secretsList" :key="s.name" class="px-4 py-3 flex items-center justify-between hover:bg-gray-700/30 transition">
-                                <div class="flex items-center space-x-4">
-                                    <div>
-                                        <span class="text-sm font-mono text-gray-200">{{ s.name }}</span>
-                                        <div class="flex items-center space-x-2 mt-0.5">
-                                            <span class="text-[10px] bg-gray-900 px-2 py-0.5 rounded border border-gray-700 text-gray-500">{{ s.category }}</span>
-                                            <span :class="s.source === 'vault' ? 'bg-purple-900 text-purple-400 border-purple-700' : 'bg-gray-900 text-gray-400 border-gray-700'" class="text-[10px] px-2 py-0.5 rounded border">{{ s.source }}</span>
-                                        </div>
-                                    </div>
-                                </div>
-                                <div class="flex items-center space-x-3">
-                                    <span v-if="revealedSecrets[s.name]" class="text-sm font-mono text-yellow-300 bg-gray-900 px-3 py-1 rounded border border-gray-700 max-w-xs truncate">{{ revealedSecrets[s.name] }}</span>
-                                    <span v-else class="text-sm text-gray-500 font-mono">{{ s.masked_value || '(empty)' }}</span>
-                                    <button v-if="!revealedSecrets[s.name]" @click="revealSecret(s.name)" class="bg-yellow-600 hover:bg-yellow-700 text-white px-3 py-1 rounded text-xs transition">
-                                        <i class="fas fa-eye mr-1"></i>Reveal
-                                    </button>
-                                    <template v-else>
-                                        <button @click="copySecret(s.name)" class="bg-teal-600 hover:bg-teal-700 text-white px-2 py-1 rounded text-xs transition" title="Copy">
-                                            <i class="fas fa-copy"></i>
-                                        </button>
-                                        <button @click="hideSecret(s.name)" class="bg-gray-600 hover:bg-gray-500 text-white px-2 py-1 rounded text-xs transition" title="Hide">
-                                            <i class="fas fa-eye-slash"></i>
-                                        </button>
-                                    </template>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-
-                <!-- OCI Console Links View -->
-                <div v-if="currentView === 'console-links'" class="max-w-5xl mx-auto space-y-6">
-                    <div v-for="(entries, category) in consoleLinks" :key="category" class="bg-gray-800 rounded-lg border border-gray-700 overflow-hidden">
-                        <div class="px-4 py-3 border-b border-gray-700 bg-gray-800/50 flex justify-between items-center">
-                            <h3 class="font-bold text-white"><i class="fas fa-cloud mr-2 text-teal-400"></i>{{ category }}</h3>
-                            <span class="text-xs text-gray-500">{{ entries.length }} resource(s)</span>
-                        </div>
-                        <div class="divide-y divide-gray-700">
-                            <div v-for="r in entries" :key="r.name + r.url" class="px-4 py-3 flex items-center justify-between hover:bg-gray-700/30 transition">
-                                <div class="flex items-center space-x-3">
-                                    <i :class="r.resource_type === 'link' ? 'fas fa-link text-teal-400' : 'fas fa-cube text-blue-400'" class="text-sm w-5 text-center"></i>
-                                    <div>
-                                        <span class="text-sm text-gray-200">{{ r.name }}</span>
-                                        <div class="flex items-center space-x-2 mt-0.5">
-                                            <span class="text-[10px] bg-gray-900 px-2 py-0.5 rounded border border-gray-700 text-teal-400">{{ r.component }}</span>
-                                            <span class="text-[10px] bg-gray-900 px-2 py-0.5 rounded border border-gray-700 text-gray-500">{{ r.resource_type }}</span>
-                                            <span v-if="r.ip" class="text-[10px] font-mono text-yellow-400">{{ r.ip }}</span>
-                                            <span v-if="r.ocid" class="text-[10px] font-mono text-gray-600 truncate max-w-[200px]">{{ r.ocid }}</span>
-                                        </div>
-                                    </div>
-                                </div>
-                                <a :href="r.url" target="_blank" rel="noopener" class="bg-blue-600 hover:bg-blue-700 text-white px-3 py-1 rounded text-xs transition flex items-center">
-                                    <i class="fas fa-external-link-alt mr-1"></i>Open
-                                </a>
-                            </div>
-                        </div>
-                    </div>
-                    <p v-if="Object.keys(consoleLinks).length === 0" class="text-gray-500 text-center py-8">Loading console links...</p>
-                </div>
-            </main>
+      <!-- Tab 3: Cluster Visibility -->
+      <section id="tab-cluster" class="tab-pane" style="display: none;">
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem;">
+          <div>
+            <h2 style="font-size: 1.25rem; margin: 0;">OKE Cluster Visibility & Resources</h2>
+            <p style="font-size: 0.85rem; color: var(--text-secondary); margin: 0.25rem 0 0;">Kubernetes v1.30.2 · Istio Service Mesh · Native VCN-IPAM CNI</p>
+          </div>
+          <span class="badge-status healthy"><span class="status-dot"></span> Cluster Healthy</span>
         </div>
 
-        <!-- Component Detail Slide-In Panel -->
-        <transition name="slide">
-            <div v-if="detailPanel.show" class="w-96 bg-gray-800 border-l border-gray-700 flex-shrink-0 flex flex-col overflow-hidden">
-                <div class="p-4 border-b border-gray-700 flex justify-between items-center">
-                    <div>
-                        <h3 class="font-bold text-white text-lg">{{ detailPanel.comp?.display_name }}</h3>
-                        <div class="flex items-center space-x-2 mt-1">
-                            <div :class="statusColor(detailPanel.comp?.status)" class="w-2 h-2 rounded-full"></div>
-                            <span class="text-xs capitalize" :class="statusTextColor(detailPanel.comp?.status)">{{ detailPanel.comp?.status }}</span>
-                        </div>
-                    </div>
-                    <button @click="detailPanel.show = false" class="text-gray-400 hover:text-white text-lg"><i class="fas fa-times"></i></button>
-                </div>
-
-                <div class="flex-1 overflow-auto p-4 space-y-4">
-                    <!-- Actions -->
-                    <div class="space-y-2">
-                        <h4 class="text-xs font-bold uppercase text-gray-500">Actions</h4>
-                        <div class="flex space-x-2">
-                            <button @click="runComponentAction('deploy', detailPanel.comp?.name)" class="flex-1 bg-teal-600 hover:bg-teal-700 text-white py-2 rounded text-sm"><i class="fas fa-play mr-1"></i>Deploy</button>
-                            <button @click="runComponentAction('verify', detailPanel.comp?.name)" class="flex-1 bg-blue-600 hover:bg-blue-700 text-white py-2 rounded text-sm"><i class="fas fa-check mr-1"></i>Verify</button>
-                            <button @click="confirmAction('destroy', [detailPanel.comp?.name])" class="flex-1 bg-red-600 hover:bg-red-700 text-white py-2 rounded text-sm"><i class="fas fa-trash mr-1"></i>Destroy</button>
-                        </div>
-                    </div>
-
-                    <!-- Steps -->
-                    <div v-if="detailPanel.steps.length > 0">
-                        <h4 class="text-xs font-bold uppercase text-gray-500 mb-2">Deployment Steps</h4>
-                        <div class="space-y-1">
-                            <div v-for="step in detailPanel.steps" :key="step.index" class="flex items-center justify-between bg-gray-900 rounded px-3 py-2">
-                                <div class="flex items-center space-x-2">
-                                    <span class="text-xs bg-gray-700 text-gray-300 w-6 h-6 rounded-full flex items-center justify-center">{{ step.index }}</span>
-                                    <span class="text-sm text-gray-300">{{ step.description }}</span>
-                                </div>
-                                <button @click="runStepTask(detailPanel.comp?.name, step.index)" class="text-teal-400 hover:text-teal-300 text-xs"><i class="fas fa-play"></i></button>
-                            </div>
-                        </div>
-                    </div>
-
-                    <!-- Dependencies -->
-                    <div v-if="detailPanel.comp?.dependencies?.length > 0">
-                        <h4 class="text-xs font-bold uppercase text-gray-500 mb-2">Dependencies</h4>
-                        <div class="flex flex-wrap gap-2">
-                            <span v-for="dep in detailPanel.comp.dependencies" :key="dep" class="text-xs bg-gray-900 px-2 py-1 rounded border border-gray-700 text-gray-400">{{ dep }}</span>
-                        </div>
-                    </div>
-
-                    <!-- Capabilities -->
-                    <div v-if="detailPanel.comp?.capabilities?.length > 0">
-                        <h4 class="text-xs font-bold uppercase text-gray-500 mb-2">Capabilities</h4>
-                        <ul class="space-y-1">
-                            <li v-for="cap in detailPanel.comp.capabilities" :key="cap" class="text-sm text-gray-300 flex items-start">
-                                <i class="fas fa-caret-right text-teal-500 mt-1 mr-2 text-xs"></i>{{ cap }}
-                            </li>
-                        </ul>
-                    </div>
-
-                    <!-- Recent Tasks -->
-                    <div v-if="detailPanel.recentTasks.length > 0">
-                        <h4 class="text-xs font-bold uppercase text-gray-500 mb-2">Recent Tasks</h4>
-                        <div class="space-y-1">
-                            <div v-for="t in detailPanel.recentTasks" :key="t.task_id" @click="viewTaskLogs(t.task_id)"
-                                 class="flex items-center justify-between bg-gray-900 rounded px-3 py-2 cursor-pointer hover:bg-gray-700/50 transition">
-                                <span class="text-xs text-gray-400">{{ t.action }}</span>
-                                <span :class="taskStatusClass(t.status)" class="text-[10px] px-2 py-0.5 rounded border">{{ t.status }}</span>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-            </div>
-        </transition>
-
-        <!-- Steps Modal -->
-        <div v-if="stepsModal.show" class="fixed inset-0 bg-black/60 flex items-center justify-center z-50" @click.self="stepsModal.show = false">
-            <div class="bg-gray-800 rounded-lg border border-gray-700 shadow-xl w-full max-w-2xl max-h-[80vh] overflow-hidden">
-                <div class="p-4 border-b border-gray-700 flex justify-between items-center">
-                    <h3 class="font-bold text-white"><i class="fas fa-list-ol mr-2 text-teal-400"></i>Steps: {{ stepsModal.displayName }}</h3>
-                    <button @click="stepsModal.show = false" class="text-gray-400 hover:text-white"><i class="fas fa-times"></i></button>
-                </div>
-                <div class="overflow-auto max-h-[60vh]">
-                    <div v-if="stepsModal.steps.length === 0" class="p-6 text-gray-500 text-center">No step-level details.</div>
-                    <div v-else class="divide-y divide-gray-700">
-                        <div v-for="step in stepsModal.steps" :key="step.index" class="px-4 py-3 flex items-center justify-between hover:bg-gray-700/50">
-                            <div class="flex items-center space-x-3">
-                                <span class="bg-gray-700 text-gray-300 w-7 h-7 rounded-full flex items-center justify-center text-xs font-bold">{{ step.index }}</span>
-                                <span class="text-sm text-gray-300">{{ step.description }}</span>
-                            </div>
-                            <button @click="runStepTask(stepsModal.component, step.index)" class="bg-teal-600 hover:bg-teal-700 text-white px-3 py-1 rounded text-xs transition">
-                                <i class="fas fa-play mr-1"></i>Run
-                            </button>
-                        </div>
-                    </div>
-                </div>
-            </div>
+        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 1.25rem; margin-bottom: 1.5rem;">
+          <div class="app-card">
+            <h3 style="margin-top:0; font-size:1rem;">Node Pools (3 Pools · 10 Nodes)</h3>
+            <div id="nodePoolsList" style="font-size:0.85rem; display:flex; flex-direction:column; gap:0.5rem;"></div>
+          </div>
+          <div class="app-card">
+            <h3 style="margin-top:0; font-size:1rem;">Namespace Health & Pods</h3>
+            <div id="namespacesList" style="font-size:0.85rem; display:flex; flex-direction:column; gap:0.5rem;"></div>
+          </div>
         </div>
 
-        <!-- Confirm Dialog -->
-        <div v-if="confirmDialog.show" class="fixed inset-0 bg-black/60 flex items-center justify-center z-50" @click.self="confirmDialog.show = false">
-            <div class="bg-gray-800 rounded-lg border border-red-700/50 shadow-xl w-full max-w-md p-6">
-                <h3 class="font-bold text-white text-lg mb-2"><i class="fas fa-exclamation-triangle text-red-400 mr-2"></i>Confirm Action</h3>
-                <p class="text-gray-300 mb-4">{{ confirmDialog.message }}</p>
-                <div class="flex justify-end space-x-3">
-                    <button @click="confirmDialog.show = false" class="bg-gray-700 hover:bg-gray-600 text-white px-4 py-2 rounded text-sm">Cancel</button>
-                    <button @click="executeConfirmedAction" class="bg-red-600 hover:bg-red-700 text-white px-4 py-2 rounded text-sm">Confirm</button>
-                </div>
-            </div>
+        <div class="table-wrapper">
+          <table>
+            <thead>
+              <tr>
+                <th>Node Name</th>
+                <th>Node Pool</th>
+                <th>Status</th>
+                <th>IP Address</th>
+                <th>CPU Usage</th>
+                <th>Memory Usage</th>
+                <th>Pods</th>
+              </tr>
+            </thead>
+            <tbody id="clusterNodesTableBody">
+              <!-- Populated by JS -->
+            </tbody>
+          </table>
         </div>
+      </section>
 
-        <!-- Toast Notifications -->
-        <div class="fixed bottom-4 right-4 space-y-2 z-50">
-            <transition-group name="fade">
-                <div v-for="toast in toasts" :key="toast.id" class="toast bg-gray-800 border text-white px-5 py-3 rounded-lg shadow-lg max-w-sm"
-                     :class="toast.type === 'error' ? 'border-red-500' : toast.type === 'success' ? 'border-green-500' : 'border-teal-500'">
-                    <div class="flex items-center space-x-3">
-                        <i :class="toast.type === 'error' ? 'fas fa-times-circle text-red-400' : toast.type === 'success' ? 'fas fa-check-circle text-green-400' : 'fas fa-info-circle text-teal-400'"></i>
-                        <div>
-                            <h4 class="font-bold text-sm">{{ toast.title }}</h4>
-                            <p v-if="toast.message" class="text-xs text-gray-400">{{ toast.message }}</p>
-                        </div>
-                    </div>
-                    <button v-if="toast.taskId" @click="viewTaskLogs(toast.taskId)" class="mt-1 text-teal-400 text-xs hover:underline">View Logs</button>
-                </div>
-            </transition-group>
+      <!-- Tab 4: Component Stacks C0-C17 -->
+      <section id="tab-stacks" class="tab-pane" style="display: none;">
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem;">
+          <div>
+            <h2 style="font-size: 1.25rem; margin: 0;">Component Stacks Architecture (C0 – C17)</h2>
+            <p style="font-size: 0.85rem; color: var(--text-secondary); margin: 0.25rem 0 0;">18 architectural building blocks providing the complete OCI-DEMO capability foundation.</p>
+          </div>
         </div>
+        <div class="table-wrapper">
+          <table>
+            <thead>
+              <tr>
+                <th>Stack ID</th>
+                <th>Component Stack Name</th>
+                <th>Architecture Tier</th>
+                <th>Deployment Status</th>
+                <th>Operational Health</th>
+              </tr>
+            </thead>
+            <tbody id="componentStacksTableBody">
+              <!-- Populated by JS -->
+            </tbody>
+          </table>
+        </div>
+      </section>
+    </main>
+
+    <!-- Toast Notification -->
+    <div id="toast">
+      <span id="toastIcon">ℹ️</span>
+      <span id="toastMessage">Action completed</span>
     </div>
 
     <script>
-        (() => {
-            const appRoot = document.getElementById('app');
-            if (!window.Vue) {
-                appRoot.innerHTML = '<div style="padding:24px;color:#fecaca;background:#450a0a;border:1px solid #7f1d1d;border-radius:8px;font-family:monospace;">Control Plane failed to load Vue runtime. Verify outbound internet or /static/vendor assets.</div>';
-                return;
-            }
-            if (!window.axios) {
-                appRoot.innerHTML = '<div style="padding:24px;color:#fecaca;background:#450a0a;border:1px solid #7f1d1d;border-radius:8px;font-family:monospace;">Control Plane failed to load axios runtime. Verify outbound internet or /static/vendor assets.</div>';
-                return;
-            }
-
-            const { createApp, ref, onMounted, computed, watch, nextTick, onUnmounted } = window.Vue;
-
-        createApp({
-            setup() {
-                // ── State ──
-                const components = ref([]);
-                const deployOrder = ref([]);
-                const graphData = ref({ nodes: [], edges: [] });
-                const currentView = ref('dashboard');
-                const logs = ref('');
-                const selectedTaskId = ref('');
-                const autoScroll = ref(true);
-                const logContainer = ref(null);
-                const graphSvg = ref(null);
-                const dashboardData = ref(null);
-                const apiFailures = ref([]);
-                const recentTasks = ref([]);
-
-                const stepsModal = ref({ show: false, component: '', displayName: '', steps: [] });
-                const configStatus = ref({});
-                const devopsStatus = ref({ configured: false });
-
-                // New views state
-                const secretsList = ref([]);
-                const revealedSecrets = ref({});
-                const secretsLoading = ref(false);
-                const secretsLoaded = ref(false);
-                const secretsError = ref('');
-                const consoleLinks = ref({});
-                const mermaidDiagram = ref('');
-                const mermaidType = ref('deployment');
-                const mermaidRendered = ref(false);
-                const detailPanel = ref({ show: false, comp: null, steps: [], recentTasks: [] });
-                const confirmDialog = ref({ show: false, message: '', action: null, components: [] });
-                const toasts = ref([]);
-                let toastCounter = 0;
-
-                // Advanced demo state
-                const demoMenus = ref([]);
-                const activeMenu = ref(null);
-                const stressStatus = ref({ running: false, pid: null });
-                const okeLogs = ref([]);
-
-                // Attack Lab state
-                const attackCampaigns = ref([]);
-                const attackRunningIds = ref({});
-                const detectionFeed = ref([]);
-                const hexstrikeStatus = ref({ status: 'checking', url: null });
-                const calderaStatus = ref({ status: 'checking', url: null, agent_count: 0 });
-                const openaevStatus = ref({ status: 'checking', url: null });
-                let detectionInterval = null;
-
-                // GenAI Chat state
-                const chatMessages = ref([]);
-                const chatInput = ref('');
-                const chatLoading = ref(false);
-                const chatContainer = ref(null);
-                const genaiStatus = ref({ state: 'loading', models_available: [], vector_db: 'Unknown', component_status: 'pending' });
-                const genaiQuickPrompts = ref([
-                    'Summarize deployed vs planned components',
-                    'Show attack lab readiness status',
-                    'What should I verify before demo execution?'
-                ]);
-
-                // Incident Center state
-                const incidentStatus = ref('idle');
-                const incidentLoading = ref(false);
-                const consoleEventBusy = ref({});
-
-                // WebSocket
-                let ws = null;
-                const wsConnected = ref(false);
-                const wsTaskDone = ref(false);
-                const wsTaskStatus = ref('');
-
-                // D3 simulation reference
-                let simulation = null;
-
-                const views = [
-                    { id: 'dashboard', label: 'Dashboard', icon: 'fas fa-th-large' },
-                    { id: 'demo-guide', label: 'Demo Guide', icon: 'fas fa-chalkboard-teacher' },
-                    { id: 'genai', label: 'GenAI Playground', icon: 'fas fa-robot' },
-                    // Deferred views (commented resources):
-                    // { id: 'incident', label: 'Incident Center', icon: 'fas fa-ambulance' },
-                    // { id: 'db-sec', label: 'Database Security', icon: 'fas fa-user-shield' },
-                    { id: 'attack-lab', label: 'Attack Lab', icon: 'fas fa-crosshairs' },
-                    { id: 'graph', label: 'Dependency Graph', icon: 'fas fa-sitemap' },
-                    { id: 'architecture', label: 'Architecture', icon: 'fas fa-sitemap' },
-                    { id: 'logs', label: 'Console', icon: 'fas fa-terminal' },
-                    { id: 'tasks', label: 'Task History', icon: 'fas fa-history' },
-                    { id: 'secrets', label: 'Secrets', icon: 'fas fa-key' },
-                    { id: 'console-links', label: 'OCI Console', icon: 'fas fa-external-link-alt' },
-                    { id: 'config', label: 'Config Status', icon: 'fas fa-sliders-h' },
-                    { id: 'devops', label: 'DevOps Pipeline', icon: 'fas fa-code-branch' },
-                ];
-
-                const viewTitle = computed(() => {
-                    const v = views.find(x => x.id === currentView.value);
-                    return v ? v.label : '';
-                });
-
-                const selectedTaskMeta = computed(() =>
-                    recentTasks.value.find(t => t.task_id === selectedTaskId.value) || null
-                );
-                const selectedTaskIsActive = computed(() =>
-                    ["pending", "running"].includes(selectedTaskMeta.value?.status || "")
-                );
-
-                // ── ANSI parser ──
-                const parseAnsi = (text) => {
-                    if (!text) return '';
-                    const escapeHtml = s => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-                    return escapeHtml(text).replace(/\x1b\[([0-9;]*)m/g, (match, codes) => {
-                        if (!codes || codes === '0') return '</span>';
-                        const parts = codes.split(';');
-                        const classes = [];
-                        for (const p of parts) {
-                            const map = {'1':'ansi-bold','2':'ansi-dim','31':'ansi-red','32':'ansi-green','33':'ansi-yellow','34':'ansi-blue','35':'ansi-magenta','36':'ansi-cyan','37':'ansi-white'};
-                            if (map[p]) classes.push(map[p]);
-                        }
-                        return classes.length ? `<span class="${classes.join(' ')}">` : '';
-                    });
-                };
-
-                const parsedLogs = computed(() => parseAnsi(logs.value));
-
-                // ── Fetchers ──
-                const fetchData = async () => {
-                    const requests = [
-                        axios.get('/api/components'),
-                        axios.get('/api/graph'),
-                        axios.get('/api/dashboard'),
-                        axios.get('/api/tasks'),
-                    ];
-                    const [compRes, graphRes, dashRes, tasksRes] = await Promise.allSettled(requests);
-                    const failures = [];
-
-                    if (compRes.status === 'fulfilled') {
-                        components.value = compRes.value.data;
-                    } else {
-                        failures.push('components');
-                        components.value = [];
-                    }
-
-                    if (graphRes.status === 'fulfilled') {
-                        graphData.value = graphRes.value.data;
-                        deployOrder.value = graphRes.value.data.order || [];
-                    } else {
-                        failures.push('graph');
-                        graphData.value = { nodes: [], edges: [], order: [] };
-                        deployOrder.value = [];
-                    }
-
-                    if (dashRes.status === 'fulfilled') {
-                        dashboardData.value = dashRes.value.data;
-                    } else {
-                        failures.push('dashboard');
-                    }
-
-                    if (tasksRes.status === 'fulfilled') {
-                        recentTasks.value = tasksRes.value.data.tasks || [];
-                    } else {
-                        failures.push('tasks');
-                        recentTasks.value = [];
-                    }
-
-                    const prev = apiFailures.value.join(',');
-                    const next = failures.join(',');
-                    apiFailures.value = failures;
-                    if (next && next !== prev) {
-                        addToast('error', 'Control Plane API', `Partial load failed: ${next}`);
-                    }
-                    if (currentView.value === 'graph') {
-                        nextTick(() => renderGraph());
-                    }
-                };
-
-                const refreshData = () => fetchData();
-
-                const fetchConfigStatus = async () => {
-                    try {
-                        const res = await axios.get('/api/config/status');
-                        configStatus.value = res.data;
-                    } catch (e) { console.error(e); }
-                };
-
-                const fetchDevopsStatus = async () => {
-                    try {
-                        const res = await axios.get('/api/devops/status');
-                        devopsStatus.value = res.data;
-                    } catch (e) { console.error(e); }
-                };
-
-                // ── New view fetchers ──
-                const fetchSecrets = async () => {
-                    secretsLoading.value = true;
-                    secretsError.value = '';
-                    try {
-                        const res = await axios.get('/api/secrets');
-                        const payload = res.data;
-                        if (Array.isArray(payload)) {
-                            secretsList.value = payload;
-                        } else if (Array.isArray(payload?.items)) {
-                            secretsList.value = payload.items;
-                        } else if (Array.isArray(payload?.secrets)) {
-                            secretsList.value = payload.secrets;
-                        } else {
-                            secretsList.value = [];
-                        }
-                        secretsLoaded.value = true;
-                    } catch (e) {
-                        secretsList.value = [];
-                        secretsLoaded.value = true;
-                        secretsError.value = e.response?.data?.detail || e.message || 'Unknown API error';
-                        addToast('error', 'Secrets Load Failed', secretsError.value);
-                    } finally {
-                        secretsLoading.value = false;
-                    }
-                };
-
-                const revealSecret = async (name) => {
-                    try {
-                        const res = await axios.post(`/api/secrets/${name}/reveal`);
-                        revealedSecrets.value[name] = res.data.value;
-                        // Auto-hide after 30 seconds
-                        setTimeout(() => { delete revealedSecrets.value[name]; }, 30000);
-                    } catch (e) { addToast('error', 'Failed', e.response?.data?.detail || e.message); }
-                };
-
-                const hideSecret = (name) => {
-                    delete revealedSecrets.value[name];
-                };
-
-                const copySecret = async (name) => {
-                    const val = revealedSecrets.value[name];
-                    if (val) {
-                        await navigator.clipboard.writeText(val);
-                        addToast('success', 'Copied', `${name} copied to clipboard`);
-                    }
-                };
-
-                const fetchConsoleLinks = async () => {
-                    try {
-                        const res = await axios.get('/api/console-links');
-                        consoleLinks.value = res.data.categories || {};
-                    } catch (e) { console.error(e); }
-                };
-
-                const fetchGenaiStatus = async () => {
-                    try {
-                        const res = await axios.get('/api/genai/status');
-                        genaiStatus.value = res.data || {};
-                    } catch (e) {
-                        genaiStatus.value = { state: 'error', models_available: [], vector_db: 'Unknown', component_status: 'pending' };
-                    }
-                };
-
-                const fetchMermaidDiagram = async (type) => {
-                    mermaidType.value = type || mermaidType.value;
-                    mermaidRendered.value = false;
-                    try {
-                        const res = await axios.get(`/api/architecture/mermaid?type=${mermaidType.value}`);
-                        mermaidDiagram.value = res.data.diagram;
-                        nextTick(() => renderMermaid());
-                    } catch (e) { console.error(e); }
-                };
-
-                const renderMermaid = async () => {
-                    const el = document.getElementById('mermaid-container');
-                    if (!el || !mermaidDiagram.value) return;
-                    if (typeof window.mermaid === 'undefined') {
-                        el.innerHTML = '<pre class="text-yellow-400 text-xs">Mermaid library is not available. Check /static/vendor/mermaid.min.js.</pre>';
-                        return;
-                    }
-                    try {
-                        el.innerHTML = '';
-                        const { svg } = await window.mermaid.render('mermaid-svg', mermaidDiagram.value);
-                        el.innerHTML = svg;
-                        mermaidRendered.value = true;
-                    } catch (e) {
-                        el.innerHTML = `<pre class="text-red-400 text-xs">${e.message}\n\nRaw diagram:\n${mermaidDiagram.value}</pre>`;
-                    }
-                };
-
-                const downloadDrawio = () => {
-                    window.open('/api/architecture/drawio/download', '_blank');
-                };
-
-                // ── Component actions ──
-                const runComponentAction = async (action, name) => {
-                    try {
-                        const res = await axios.post(`/api/components/${name}/${action}`);
-                        addToast('info', 'Task Started', `${action} ${name}`, res.data.task_id);
-                        fetchData();
-                    } catch (e) {
-                        addToast('error', 'Failed', e.response?.data?.detail || e.message);
-                    }
-                };
-
-                const runTask = async (action, comps) => {
-                    try {
-                        const res = await axios.post('/api/run', { action, components: comps });
-                        addToast('info', 'Task Started', `${action} ${comps.join(', ')}`, res.data.task_id);
-                        fetchData();
-                    } catch (e) {
-                        addToast('error', 'Failed', e.response?.data?.detail || e.message);
-                    }
-                };
-
-                const runStepTask = async (compName, stepIndex) => {
-                    stepsModal.value.show = false;
-                    try {
-                        const res = await axios.post(`/api/components/${compName}/deploy?step=${stepIndex}`);
-                        addToast('info', 'Step Started', `Step ${stepIndex} of ${compName}`, res.data.task_id);
-                    } catch (e) {
-                        addToast('error', 'Failed', e.response?.data?.detail || e.message);
-                    }
-                };
-
-                // ── Confirm dialog ──
-                const confirmAction = (action, comps) => {
-                    confirmDialog.value = {
-                        show: true,
-                        message: `Are you sure you want to ${action} ${comps.join(', ')}? This action may be destructive.`,
-                        action, components: comps
-                    };
-                };
-
-                const executeConfirmedAction = () => {
-                    const { action, components: comps } = confirmDialog.value;
-                    confirmDialog.value.show = false;
-                    runTask(action, comps);
-                };
-
-                // ── WebSocket ──
-                const connectWebSocket = (taskId) => {
-                    if (!taskId) return;
-                    if (ws) { ws.close(); ws = null; }
-                    wsConnected.value = false;
-                    wsTaskDone.value = false;
-                    logs.value = '';
-
-                    const proto = location.protocol === 'https:' ? 'wss:' : 'ws:';
-                    ws = new WebSocket(`${proto}//${location.host}/api/ws/logs/${taskId}`);
-
-                    ws.onopen = () => { wsConnected.value = true; };
-                    ws.onmessage = (event) => {
-                        const msg = JSON.parse(event.data);
-                        if (msg.type === 'log') {
-                            logs.value += msg.data;
-                            if (autoScroll.value && logContainer.value) {
-                                nextTick(() => { logContainer.value.scrollTop = logContainer.value.scrollHeight; });
-                            }
-                        } else if (msg.type === 'done') {
-                            wsTaskDone.value = true;
-                            wsTaskStatus.value = msg.status;
-                            if (msg.status === 'completed') addToast('success', 'Task Completed', taskId);
-                            else addToast('error', 'Task Failed', `Exit code: ${msg.exit_code}`);
-                        }
-                    };
-                    ws.onclose = () => { wsConnected.value = false; };
-                    ws.onerror = () => { wsConnected.value = false; };
-                };
-
-                const loadSelectedTask = () => {
-                    if (selectedTaskId.value) {
-                        // Load logs via REST first, then optionally connect WS
-                        axios.get(`/api/logs/${selectedTaskId.value}`).then(res => {
-                            logs.value = res.data.logs || '';
-                        }).catch(() => { logs.value = 'Error loading logs.'; });
-                    }
-                };
-
-                const cancelTask = async (taskId) => {
-                    if (!taskId) return;
-                    try {
-                        const res = await axios.post(`/api/tasks/${taskId}/cancel`);
-                        if (res.data.status === 'cancelled') {
-                            addToast('success', 'Task Cancelled', taskId);
-                        } else {
-                            addToast('info', 'Task Status', `${taskId}: ${res.data.current_status || res.data.status}`);
-                        }
-                        await fetchData();
-                        if (selectedTaskId.value === taskId) {
-                            loadSelectedTask();
-                        }
-                    } catch (e) {
-                        addToast('error', 'Cancel Failed', e.response?.data?.detail || e.message);
-                    }
-                };
-
-                const cancelSelectedTask = async () => {
-                    if (!selectedTaskId.value) return;
-                    await cancelTask(selectedTaskId.value);
-                };
-
-                // ── Detail panel ──
-                const openDetail = async (comp) => {
-                    detailPanel.value.comp = comp;
-                    detailPanel.value.show = true;
-                    detailPanel.value.steps = [];
-                    detailPanel.value.recentTasks = [];
-                    try {
-                        const [stepsRes, statusRes] = await Promise.all([
-                            axios.get(`/api/components/${comp.name}/steps`).catch(() => ({ data: { steps: [] } })),
-                            axios.get(`/api/components/${comp.name}/status`).catch(() => ({ data: { recent_tasks: [] } })),
-                        ]);
-                        detailPanel.value.steps = stepsRes.data.steps || [];
-                        detailPanel.value.recentTasks = statusRes.data.recent_tasks || [];
-                    } catch (e) { console.error(e); }
-                };
-
-                // ── Steps modal ──
-                const showSteps = async (compName) => {
-                    try {
-                        const res = await axios.get(`/api/components/${compName}/steps`);
-                        stepsModal.value = { show: true, component: compName, displayName: res.data.display_name, steps: res.data.steps };
-                    } catch (e) { addToast('error', 'Error', e.response?.data?.detail || e.message); }
-                };
-
-                // ── Toast system ──
-                const addToast = (type, title, message, taskId) => {
-                    const id = ++toastCounter;
-                    toasts.value.push({ id, type, title, message, taskId });
-                    setTimeout(() => { toasts.value = toasts.value.filter(t => t.id !== id); }, 5000);
-                };
-
-                // ── Helpers ──
-                const viewTaskLogs = (taskId) => {
-                    currentView.value = 'logs';
-                    selectedTaskId.value = taskId;
-                    loadSelectedTask();
-                    connectWebSocket(taskId);
-                };
-
-                const finopsData = ref(null);
-                const dbSecData = ref(null);
-                const networkData = ref(null);
-
-                const switchView = (id) => {
-                    const allowedViewIds = views.map(v => v.id);
-                    if (!allowedViewIds.includes(id)) {
-                        currentView.value = 'dashboard';
-                        return;
-                    }
-                    currentView.value = id;
-                    if (id === 'config') fetchConfigStatus();
-                    if (id === 'devops') fetchDevopsStatus();
-                    if (id === 'graph') nextTick(() => renderGraph());
-                    if (id === 'secrets') fetchSecrets();
-                    if (id === 'console-links') fetchConsoleLinks();
-                    if (id === 'architecture') fetchMermaidDiagram();
-                    if (id === 'demo-guide') fetchDemoMenus();
-                    if (id === 'genai') fetchGenaiStatus();
-                    if (id === 'logs') { fetchAttackCampaigns(); fetchStressStatus(); }
-                    // Deferred view:
-                    // if (id === 'db-sec') fetchDatabaseSecurityData();
-                    if (id === 'attack-lab') { fetchAttackCampaigns(); fetchDetectionFeed(); fetchHexstrikeHealth(); fetchCalderaHealth(); fetchOpenaevHealth(); startDetectionPolling(); }
-                    else { stopDetectionPolling(); }
-                };
-
-                const fetchNetworkFlows = async () => {
-                    try {
-                        const res = await axios.get('/api/network/flow-logs');
-                        networkData.value = res.data;
-                        nextTick(() => renderNetworkGraph());
-                    } catch (e) { console.error(e); }
-                };
-
-                const fetchFinopsData = async () => {
-                    try {
-                        const [summaryRes, forecastRes] = await Promise.all([
-                            axios.get('/api/finops/summary'),
-                            axios.get('/api/finops/forecast')
-                        ]);
-                        finopsData.value = {
-                            summary: summaryRes.data,
-                            forecast: forecastRes.data
-                        };
-                    } catch (e) { console.error(e); }
-                };
-
-                const fetchDatabaseSecurityData = async () => {
-                    try {
-                        const [reportRes, perfRes] = await Promise.all([
-                            axios.get('/api/database/security-report'),
-                            axios.get('/api/database/performance')
-                        ]);
-                        dbSecData.value = {
-                            report: reportRes.data,
-                            performance: perfRes.data
-                        };
-                    } catch (e) { console.error(e); }
-                };
-
-                const fetchDemoMenus = async () => {
-                    try {
-                        const res = await axios.get('/api/demo/menus');
-                        demoMenus.value = res.data;
-                        if (!activeMenu.value && demoMenus.value.length > 0) {
-                            activeMenu.value = demoMenus.value[0];
-                        }
-                        fetchStressStatus();
-                    } catch (e) { console.error(e); }
-                };
-
-                const runDemoAction = async (action) => {
-                    if (!action || !action.type) return;
-                    if (action.type === 'view' && action.target) {
-                        switchView(action.target);
-                        return;
-                    }
-                    if (action.type === 'verify' && action.components) {
-                        runTask('verify', action.components);
-                        return;
-                    }
-                    if (action.type === 'simulate' && action.target) {
-                        await runConsoleSimulation(action.target);
-                    }
-                };
-
-                const fetchStressStatus = async () => {
-                    try {
-                        const res = await axios.get('/api/stress/status');
-                        stressStatus.value = res.data;
-                    } catch (e) { console.error(e); }
-                };
-
-                const toggleStress = async () => {
-                    try {
-                        if (stressStatus.value.running) {
-                            await axios.post('/api/stress/stop');
-                            addToast('info', 'Stress Stopped', 'CPU/Memory usage returning to normal');
-                        } else {
-                            await axios.post('/api/stress/start');
-                            addToast('warning', 'Stress Started', 'Generating high CPU and memory load');
-                        }
-                        fetchStressStatus();
-                    } catch (e) { addToast('error', 'Error', e.response?.data?.detail || e.message); }
-                };
-
-                const createDemoAlarm = async () => {
-                    try {
-                        await axios.post('/api/alarms/create', {
-                            display_name: 'Demo: High CPU Alert',
-                            metric_name: 'CpuUtilization',
-                            threshold: 80
-                        });
-                        addToast('success', 'Alarm Created', 'OCI Alarm provisioned in observability compartment');
-                    } catch (e) { addToast('error', 'Error', e.response?.data?.detail || e.message); }
-                };
-
-                const fetchOkeLogs = async () => {
-                    try {
-                        const res = await axios.get('/api/oke/logs');
-                        if (res.data.logs) {
-                            okeLogs.value = res.data.logs;
-                        } else if (res.data.error) {
-                            console.warn("OKE Logs error:", res.data.error);
-                        }
-                    } catch (e) { console.error(e); }
-                };
-
-                // ── Attack Lab methods ──
-                const fetchHexstrikeHealth = async () => {
-                    try {
-                        const res = await axios.get('/api/attacks/hexstrike/health');
-                        hexstrikeStatus.value = res.data;
-                    } catch (e) {
-                        hexstrikeStatus.value = { status: 'unreachable', url: null };
-                    }
-                };
-
-                const fetchCalderaHealth = async () => {
-                    try {
-                        const res = await axios.get('/api/attacks/caldera/health');
-                        calderaStatus.value = { ...res.data, agent_count: 0 };
-                        if (res.data.status === 'connected') {
-                            try {
-                                const agentRes = await axios.get('/api/attacks/caldera/agents');
-                                calderaStatus.value.agent_count = agentRes.data.count || 0;
-                            } catch (e) { /* agent count optional */ }
-                        }
-                    } catch (e) {
-                        calderaStatus.value = { status: 'unreachable', url: null, agent_count: 0 };
-                    }
-                };
-
-                const fetchOpenaevHealth = async () => {
-                    try {
-                        const res = await axios.get('/api/openaev/health');
-                        openaevStatus.value = res.data;
-                    } catch (e) {
-                        openaevStatus.value = { status: 'unreachable', url: null };
-                    }
-                };
-
-                const fetchAttackCampaigns = async () => {
-                    try {
-                        const res = await axios.get('/api/attacks/campaigns');
-                        attackCampaigns.value = res.data;
-                    } catch (e) { console.error(e); }
-                };
-
-                const runAttackCampaign = async (campaignId) => {
-                    attackRunningIds.value[campaignId] = true;
-                    try {
-                        const res = await axios.post(`/api/attacks/campaigns/${campaignId}/run`);
-                        addToast('info', 'Campaign Launched', `${campaignId} started`, res.data.task_id);
-                        if (!res.data.task_id) {
-                            delete attackRunningIds.value[campaignId];
-                            fetchDetectionFeed();
-                            return;
-                        }
-                        // Poll until done
-                        const checkDone = setInterval(async () => {
-                            try {
-                                const statusRes = await axios.get('/api/attacks/status');
-                                const active = statusRes.data.active_campaigns || [];
-                                if (!active.find(a => a.campaign_id === campaignId)) {
-                                    clearInterval(checkDone);
-                                    delete attackRunningIds.value[campaignId];
-                                    fetchDetectionFeed();
-                                }
-                            } catch { clearInterval(checkDone); delete attackRunningIds.value[campaignId]; }
-                        }, 5000);
-                    } catch (e) {
-                        delete attackRunningIds.value[campaignId];
-                        addToast('error', 'Campaign Failed', e.response?.data?.detail || e.message);
-                    }
-                };
-
-                const fetchDetectionFeed = async () => {
-                    try {
-                        const res = await axios.get('/api/attacks/detections');
-                        detectionFeed.value = res.data.detections || [];
-                    } catch (e) { console.error(e); }
-                };
-
-                const sendChatMessage = async () => {
-                    if (!chatInput.value.trim() || chatLoading.value) return;
-                    
-                    const userMsg = chatInput.value;
-                    chatMessages.value.push({ role: 'user', content: userMsg });
-                    chatInput.value = '';
-                    chatLoading.value = true;
-                    
-                    nextTick(() => { if (chatContainer.value) chatContainer.value.scrollTop = chatContainer.value.scrollHeight; });
-
-                    try {
-                        const res = await axios.post('/api/genai/chat', { message: userMsg, history: chatMessages.value });
-                        chatMessages.value.push({ role: 'assistant', content: res.data.reply, sources: res.data.sources });
-                    } catch (e) {
-                        chatMessages.value.push({ role: 'assistant', content: "Error: Failed to connect to GenAI service." });
-                    } finally {
-                        chatLoading.value = false;
-                        nextTick(() => { if (chatContainer.value) chatContainer.value.scrollTop = chatContainer.value.scrollHeight; });
-                    }
-                };
-
-                const triggerIncidentSimulation = async () => {
-                    incidentLoading.value = true;
-                    incidentStatus.value = 'processing';
-                    try {
-                        const res = await axios.post('/api/incident/trigger', {
-                            message: "Manual Demo Trigger: Simulated OKE Node Failure",
-                            severity: "CRITICAL"
-                        });
-                        incidentStatus.value = 'success';
-                        addToast('success', 'Incident Triggered', res.data.message);
-                    } catch (e) {
-                        incidentStatus.value = 'error';
-                        addToast('error', 'Trigger Failed', e.response?.data?.detail || e.message);
-                    } finally {
-                        incidentLoading.value = false;
-                    }
-                };
-
-                const generateAttackLogs = async () => {
-                    try {
-                        const res = await axios.post('/api/attacks/generate-logs');
-                        addToast('info', 'Log Generation', 'Generating attack simulation data...', res.data.task_id);
-                        if (res.data?.task_id) {
-                            viewTaskLogs(res.data.task_id);
-                        }
-                    } catch (e) { addToast('error', 'Error', e.response?.data?.detail || e.message); }
-                };
-
-                const runConsoleSimulation = async (action, campaignId = null) => {
-                    const key = campaignId || action;
-                    consoleEventBusy.value = { ...consoleEventBusy.value, [key]: true };
-                    try {
-                        if (action === 'alarm') {
-                            await createDemoAlarm();
-                        } else if (action === 'stress') {
-                            await toggleStress();
-                        } else if (action === 'attackLogs') {
-                            await generateAttackLogs();
-                        } else if (action === 'incident') {
-                            await triggerIncidentSimulation();
-                        } else if (action === 'campaign' && campaignId) {
-                            await runAttackCampaign(campaignId);
-                        }
-                    } finally {
-                        consoleEventBusy.value = { ...consoleEventBusy.value, [key]: false };
-                    }
-                };
-
-                const severityClass = (severity) => ({
-                    'critical': 'bg-red-900 text-red-400 border-red-700',
-                    'high': 'bg-orange-900 text-orange-400 border-orange-700',
-                    'medium': 'bg-yellow-900 text-yellow-400 border-yellow-700',
-                    'low': 'bg-blue-900 text-blue-400 border-blue-700',
-                }[severity] || 'bg-gray-900 text-gray-400 border-gray-700');
-
-                const startDetectionPolling = () => {
-                    if (detectionInterval) clearInterval(detectionInterval);
-                    detectionInterval = setInterval(fetchDetectionFeed, 30000);
-                };
-
-                const stopDetectionPolling = () => {
-                    if (detectionInterval) { clearInterval(detectionInterval); detectionInterval = null; }
-                };
-
-                const toggleAutoScroll = () => { autoScroll.value = !autoScroll.value; };
-
-                const statusColor = (status) => ({
-                    'deployed': 'bg-green-500', 'deploying': 'bg-yellow-500 animate-pulse',
-                    'failed': 'bg-red-500', 'destroying': 'bg-orange-500 animate-pulse',
-                    'not_deployed': 'bg-slate-500'
-                }[status] || 'bg-gray-600');
-
-                const statusTextColor = (status) => ({
-                    'deployed': 'text-green-400', 'deploying': 'text-yellow-400',
-                    'failed': 'text-red-400', 'destroying': 'text-orange-400',
-                    'not_deployed': 'text-slate-300'
-                }[status] || 'text-gray-500');
-
-                const taskStatusClass = (status) => ({
-                    'completed': 'bg-green-900 text-green-400 border-green-700',
-                    'failed': 'bg-red-900 text-red-400 border-red-700',
-                    'pending': 'bg-blue-900 text-blue-400 border-blue-700',
-                    'running': 'bg-yellow-900 text-yellow-400 border-yellow-700',
-                    'cancelled': 'bg-orange-900 text-orange-400 border-orange-700',
-                }[status] || 'bg-gray-900 text-gray-400 border-gray-700');
-
-                const actionIcon = (action) => ({
-                    'deploy': 'fas fa-play text-teal-400',
-                    'destroy': 'fas fa-trash text-red-400',
-                    'verify': 'fas fa-check text-blue-400',
-                }[action] || 'fas fa-cog text-gray-400');
-
-                const formatTime = (ts) => {
-                    if (!ts) return '';
-                    return new Date(ts * 1000).toLocaleString();
-                };
-
-                // ── D3 Graph Rendering (Hierarchical DAG) ──
-                const nodeColor = (status) => ({
-                    'deployed': '#22c55e', 'deploying': '#eab308',
-                    'failed': '#ef4444', 'destroying': '#f97316',
-                    'not_deployed': '#64748b', 'pending': '#64748b'
-                }[status] || '#64748b');
-
-                const nodeStroke = (status) => ({
-                    'deployed': '#16a34a', 'deploying': '#ca8a04',
-                    'failed': '#dc2626', 'destroying': '#ea580c',
-                    'not_deployed': '#475569', 'pending': '#475569'
-                }[status] || '#475569');
-
-                const renderGraph = () => {
-                    if (!graphSvg.value || !graphData.value.nodes.length) return;
-                    if (typeof window.d3 === 'undefined') {
-                        addToast('warning', 'Graph Disabled', 'D3 library is unavailable.');
-                        return;
-                    }
-                    const d3 = window.d3;
-                    const svg = d3.select(graphSvg.value);
-                    svg.selectAll('*').remove();
-
-                    const rect = graphSvg.value.getBoundingClientRect();
-                    const width = rect.width || 900;
-                    const height = rect.height || 680;
-
-                    const nodes = graphData.value.nodes.map(n => ({ ...n }));
-                    const edges = graphData.value.edges || [];
-                    const nodeMap = {};
-                    nodes.forEach(n => { nodeMap[n.id] = n; });
-
-                    // ── Compute layers via topological sort (BFS) ──
-                    const inDeg = {};
-                    const children = {};
-                    nodes.forEach(n => { inDeg[n.id] = 0; children[n.id] = []; });
-                    edges.forEach(e => {
-                        inDeg[e.target] = (inDeg[e.target] || 0) + 1;
-                        if (children[e.source]) children[e.source].push(e.target);
-                    });
-
-                    const layers = [];
-                    let queue = nodes.filter(n => (inDeg[n.id] || 0) === 0).map(n => n.id);
-                    const visited = new Set();
-                    while (queue.length > 0) {
-                        layers.push([...queue]);
-                        queue.forEach(id => visited.add(id));
-                        const next = [];
-                        queue.forEach(id => {
-                            (children[id] || []).forEach(child => {
-                                inDeg[child]--;
-                                if (inDeg[child] <= 0 && !visited.has(child) && !next.includes(child)) {
-                                    next.push(child);
-                                }
-                            });
-                        });
-                        queue = next;
-                    }
-                    // Add any remaining unvisited nodes
-                    const remaining = nodes.filter(n => !visited.has(n.id)).map(n => n.id);
-                    if (remaining.length) layers.push(remaining);
-
-                    // ── Assign positions (top-to-bottom, centered per layer) ──
-                    const nodeRadius = 22;
-                    const layerGap = 110;
-                    const nodeGap = 140;
-                    const padTop = 60;
-                    const padLeft = 60;
-                    const totalHeight = layers.length * layerGap + padTop;
-
-                    layers.forEach((layer, li) => {
-                        const layerWidth = layer.length * nodeGap;
-                        const offsetX = (width - layerWidth) / 2 + nodeGap / 2;
-                        layer.forEach((id, ni) => {
-                            const n = nodeMap[id];
-                            if (n) {
-                                n.x = offsetX + ni * nodeGap;
-                                n.y = padTop + li * layerGap;
-                            }
-                        });
-                    });
-
-                    // ── Defs: arrow markers per status ──
-                    const defs = svg.append('defs');
-                    const statuses = ['deployed','deploying','failed','destroying','not_deployed','pending','default'];
-                    statuses.forEach(s => {
-                        defs.append('marker')
-                            .attr('id', `arrow-${s}`).attr('viewBox', '0 0 10 10')
-                            .attr('refX', 10).attr('refY', 5)
-                            .attr('markerWidth', 8).attr('markerHeight', 8)
-                            .attr('orient', 'auto')
-                            .append('path').attr('d', 'M 0 1 L 10 5 L 0 9 z')
-                            .attr('fill', nodeColor(s)).attr('opacity', 0.6);
-                    });
-
-                    // Drop shadow filter
-                    const filter = defs.append('filter').attr('id', 'shadow').attr('x', '-30%').attr('y', '-30%').attr('width', '160%').attr('height', '160%');
-                    filter.append('feDropShadow').attr('dx', 0).attr('dy', 2).attr('stdDeviation', 3).attr('flood-color', '#000').attr('flood-opacity', 0.4);
-
-                    const g = svg.append('g');
-
-                    // Zoom & pan
-                    svg.call(d3.zoom().scaleExtent([0.4, 2.5]).on('zoom', (event) => {
-                        g.attr('transform', event.transform);
-                    }));
-
-                    // ── Draw curved edges ──
-                    edges.forEach(e => {
-                        const src = nodeMap[e.source];
-                        const tgt = nodeMap[e.target];
-                        if (!src || !tgt) return;
-                        const sx = src.x, sy = src.y + nodeRadius;
-                        const tx = tgt.x, ty = tgt.y - nodeRadius - 8;
-                        const my = (sy + ty) / 2;
-                        const path = `M ${sx} ${sy} C ${sx} ${my}, ${tx} ${my}, ${tx} ${ty}`;
-                        const tgtStatus = tgt.status || 'default';
-                        g.append('path')
-                            .attr('d', path)
-                            .attr('fill', 'none')
-                            .attr('stroke', nodeColor(tgtStatus))
-                            .attr('stroke-width', 2)
-                            .attr('stroke-opacity', 0.4)
-                            .attr('marker-end', `url(#arrow-${tgtStatus})`);
-                    });
-
-                    // ── Draw nodes ──
-                    const node = g.selectAll('.graph-node')
-                        .data(nodes).join('g')
-                        .attr('class', 'graph-node')
-                        .attr('transform', d => `translate(${d.x},${d.y})`)
-                        .on('click', (e, d) => {
-                            const comp = components.value.find(c => c.name === d.id);
-                            if (comp) openDetail(comp);
-                        });
-
-                    // Outer glow ring for deployed/failed
-                    node.filter(d => d.status === 'deployed' || d.status === 'failed')
-                        .append('circle')
-                        .attr('r', nodeRadius + 4)
-                        .attr('fill', 'none')
-                        .attr('stroke', d => nodeColor(d.status))
-                        .attr('stroke-width', 1.5)
-                        .attr('stroke-opacity', 0.3);
-
-                    // Main circle
-                    node.append('circle')
-                        .attr('r', nodeRadius)
-                        .attr('fill', d => nodeColor(d.status))
-                        .attr('stroke', d => nodeStroke(d.status))
-                        .attr('stroke-width', 2.5)
-                        .attr('filter', 'url(#shadow)');
-
-                    // Component number inside circle
-                    node.append('text')
-                        .attr('dy', 5).attr('text-anchor', 'middle')
-                        .attr('fill', '#fff').attr('font-size', '12px').attr('font-weight', 'bold')
-                        .attr('pointer-events', 'none')
-                        .text(d => d.id.toUpperCase().replace('C', ''));
-
-                    // Display name below
-                    node.append('text')
-                        .attr('dy', nodeRadius + 16).attr('text-anchor', 'middle')
-                        .attr('fill', '#e2e8f0').attr('font-size', '11px')
-                        .attr('pointer-events', 'none')
-                        .text(d => d.display_name);
-                };
-
-                // ── Network Visualizer ──
-                const renderNetworkGraph = () => {
-                    const svgEl = document.getElementById('networkSvg');
-                    if (!svgEl || !networkData.value || networkData.value.nodes.length === 0) return;
-                    if (typeof window.d3 === 'undefined') return;
-                    
-                    const svg = window.d3.select(svgEl);
-                    svg.selectAll('*').remove();
-                    
-                    const width = svgEl.clientWidth;
-                    const height = svgEl.clientHeight;
-                    
-                    const nodes = networkData.value.nodes.map(n => ({...n}));
-                    const links = networkData.value.links.map(l => ({...l}));
-                    
-                    const simulation = window.d3.forceSimulation(nodes)
-                        .force('link', window.d3.forceLink(links).id(d => d.id).distance(150))
-                        .force('charge', window.d3.forceManyBody().strength(-400))
-                        .force('center', window.d3.forceCenter(width / 2, height / 2))
-                        .force('collide', window.d3.forceCollide().radius(30));
-                        
-                    const g = svg.append('g');
-                    
-                    svg.call(window.d3.zoom().scaleExtent([0.1, 4]).on('zoom', (event) => {
-                        g.attr('transform', event.transform);
-                    }));
-                    
-                    // Arrow marker
-                    svg.append('defs').append('marker')
-                        .attr('id', 'flow-arrow').attr('viewBox', '0 0 10 10')
-                        .attr('refX', 20).attr('refY', 5)
-                        .attr('markerWidth', 6).attr('markerHeight', 6)
-                        .attr('orient', 'auto')
-                        .append('path').attr('d', 'M 0 0 L 10 5 L 0 10 z')
-                        .attr('fill', '#00758F'); // Redwood secondary
-
-                    const link = g.selectAll('.flow-link')
-                        .data(links).join('line')
-                        .attr('stroke', '#3E3935')
-                        .attr('stroke-width', d => Math.max(1, Math.sqrt(d.value) / 2))
-                        .attr('marker-end', 'url(#flow-arrow)');
-                        
-                    const node = g.selectAll('.flow-node')
-                        .data(nodes).join('g')
-                        .call(window.d3.drag()
-                            .on('start', (e, d) => { if (!e.active) simulation.alphaTarget(0.3).restart(); d.fx = d.x; d.fy = d.y; })
-                            .on('drag', (e, d) => { d.fx = e.x; d.fy = e.y; })
-                            .on('end', (e, d) => { if (!e.active) simulation.alphaTarget(0); d.fx = null; d.fy = null; }));
-                            
-                    node.append('circle')
-                        .attr('r', 12)
-                        .attr('fill', d => d.group === 'external' ? '#A05D00' : '#2D2A26')
-                        .attr('stroke', '#C74634')
-                        .attr('stroke-width', 2);
-                        
-                    node.append('text')
-                        .text(d => d.label)
-                        .attr('dy', 25)
-                        .attr('text-anchor', 'middle')
-                        .attr('fill', '#F8F9FA')
-                        .attr('font-size', '10px');
-                        
-                    simulation.on('tick', () => {
-                        link.attr('x1', d => d.source.x).attr('y1', d => d.source.y)
-                            .attr('x2', d => d.target.x).attr('y2', d => d.target.y);
-                        node.attr('transform', d => `translate(${d.x},${d.y})`);
-                    });
-                };
-
-                watch(
-                    () => graphData.value,
-                    () => {
-                        if (currentView.value === 'graph') {
-                            nextTick(() => renderGraph());
-                        }
-                    },
-                    { deep: true }
-                );
-
-                watch(currentView, (view) => {
-                    if (view === 'graph') {
-                        nextTick(() => renderGraph());
-                    }
-                    if (view === 'architecture' && !mermaidDiagram.value) {
-                        fetchMermaidDiagram();
-                    }
-                });
-
-                // ── Lifecycle ──
-                let refreshInterval;
-                onMounted(() => {
-                    fetchData();
-                    fetchGenaiStatus();
-                    refreshInterval = setInterval(fetchData, 10000);
-                    if (typeof window.mermaid !== 'undefined') {
-                        window.mermaid.initialize({
-                            startOnLoad: false,
-                            theme: 'dark',
-                            themeVariables: {
-                                primaryColor: '#00758F',
-                                background: '#161513',
-                                mainBkg: '#2D2A26',
-                                nodeBorder: '#3E3935',
-                                lineColor: '#A19991',
-                                textColor: '#F8F9FA'
-                            }
-                        });
-                    }
-                });
-
-                onUnmounted(() => {
-                    if (refreshInterval) clearInterval(refreshInterval);
-                    if (ws) ws.close();
-                    if (simulation) simulation.stop();
-                    stopDetectionPolling();
-                });
-
-                return {
-                    components, deployOrder, graphData, currentView, logs, parsedLogs,
-                    selectedTaskId, autoScroll, logContainer, graphSvg, dashboardData, recentTasks,
-                    stepsModal, configStatus, devopsStatus, detailPanel, confirmDialog, toasts,
-                    views, viewTitle, wsConnected, wsTaskDone, wsTaskStatus,
-                    selectedTaskMeta, selectedTaskIsActive,
-                    secretsList, revealedSecrets, secretsLoading, secretsLoaded, secretsError, consoleLinks,
-                    mermaidDiagram, mermaidType, mermaidRendered,
-                    demoMenus, activeMenu, stressStatus, okeLogs,
-                    attackCampaigns, attackRunningIds, detectionFeed, hexstrikeStatus, calderaStatus, openaevStatus, apiFailures,
-                    chatMessages, chatInput, chatLoading, chatContainer, sendChatMessage, genaiStatus, genaiQuickPrompts,
-                    incidentStatus, incidentLoading, triggerIncidentSimulation, consoleEventBusy,
-                    finopsData, dbSecData, networkData,
-                    fetchData, refreshData, fetchConfigStatus, fetchDevopsStatus,
-                    fetchSecrets, revealSecret, hideSecret, copySecret,
-                    fetchConsoleLinks, fetchGenaiStatus, fetchMermaidDiagram, downloadDrawio,
-                    fetchDemoMenus, runDemoAction, fetchStressStatus, toggleStress, createDemoAlarm, fetchOkeLogs,
-                    fetchAttackCampaigns, runAttackCampaign, fetchDetectionFeed, fetchHexstrikeHealth, fetchCalderaHealth, fetchOpenaevHealth, generateAttackLogs, runConsoleSimulation,
-                    severityClass, startDetectionPolling, stopDetectionPolling,
-                    statusColor, statusTextColor, taskStatusClass, actionIcon, formatTime,
-                    runTask, runComponentAction, runStepTask, confirmAction, executeConfirmedAction,
-                    switchView, showSteps, openDetail, toggleAutoScroll,
-                    viewTaskLogs, loadSelectedTask, connectWebSocket, renderGraph,
-                    cancelTask, cancelSelectedTask,
-                    addToast,
-                };
-            }
-            }).mount('#app');
-        })();
+      // State Management
+      const state = {
+        deployments: null,
+        metrics: null,
+        instances: [],
+        cluster: null,
+        nodes: []
+      };
+
+      // Toast Notification Helper
+      function showToast(message, isError = false) {
+        const toast = document.getElementById('toast');
+        document.getElementById('toastIcon').textContent = isError ? '⚠️' : '✅';
+        document.getElementById('toastMessage').textContent = message;
+        toast.style.display = 'flex';
+        toast.style.borderColor = isError ? 'var(--accent-danger)' : 'var(--accent-success)';
+        setTimeout(() => { toast.style.display = 'none'; }, 4000);
+      }
+
+      // Theme Management
+      const themeSelector = document.getElementById('themeSelector');
+      const savedTheme = localStorage.getItem('octodemo_theme') || 'redwood';
+      document.documentElement.setAttribute('data-theme', savedTheme);
+      themeSelector.value = savedTheme;
+
+      themeSelector.addEventListener('change', (e) => {
+        const selected = e.target.value;
+        document.documentElement.setAttribute('data-theme', selected);
+        localStorage.setItem('octodemo_theme', selected);
+      });
+
+      // Tab Management
+      function switchTab(tabId) {
+        document.querySelectorAll('.tab-btn').forEach(btn => btn.classList.remove('active'));
+        document.querySelectorAll('.tab-pane').forEach(pane => pane.style.display = 'none');
+
+        const activeBtn = Array.from(document.querySelectorAll('.tab-btn')).find(b => b.getAttribute('onclick').includes(tabId));
+        if (activeBtn) activeBtn.classList.add('active');
+
+        const activePane = document.getElementById(`tab-${tabId}`);
+        if (activePane) activePane.style.display = 'block';
+      }
+
+      // Fetchers
+      async function fetchDeployments() {
+        try {
+          const res = await fetch('/api/v1/deployments/status');
+          if (!res.ok) throw new Error('Deployments fetch failed');
+          state.deployments = await res.json();
+          renderDeployments();
+        } catch (e) {
+          console.error(e);
+        }
+      }
+
+      async function fetchMetrics() {
+        try {
+          const res = await fetch('/api/v1/metrics/platform');
+          if (!res.ok) throw new Error('Metrics fetch failed');
+          state.metrics = await res.json();
+          renderMetrics();
+        } catch (e) {
+          console.error(e);
+        }
+      }
+
+      async function fetchInstances() {
+        try {
+          const res = await fetch('/api/v1/instances');
+          if (!res.ok) throw new Error('Instances fetch failed');
+          const data = await res.json();
+          state.instances = data.instances || [];
+          renderInstances(data);
+        } catch (e) {
+          console.error(e);
+        }
+      }
+
+      async function fetchCluster() {
+        try {
+          const [statusRes, nodesRes] = await Promise.all([
+            fetch('/api/v1/cluster/status'),
+            fetch('/api/v1/cluster/nodes')
+          ]);
+          if (statusRes.ok) state.cluster = await statusRes.json();
+          if (nodesRes.ok) state.nodes = (await nodesRes.json()).nodes || [];
+          renderCluster();
+        } catch (e) {
+          console.error(e);
+        }
+      }
+
+      // Render Functions
+      function renderMetrics() {
+        if (!state.metrics) return;
+        document.getElementById('kpiUsers').textContent = state.metrics.active_demo_users;
+        document.getElementById('kpiIngest').innerHTML = `${state.metrics.ingest_rate_events_per_sec.toLocaleString()} <span style="font-size: 0.9rem; color: var(--text-muted);">evt/s</span>`;
+        document.getElementById('kpiOke').innerHTML = `${state.metrics.cluster_health.cpu_utilization_pct}% <span style="font-size: 0.9rem; color: var(--text-muted);">CPU</span>`;
+        document.getElementById('kpiOkeMem').textContent = `${state.metrics.cluster_health.memory_utilization_pct}% RAM · Pods: ${state.metrics.cluster_health.pod_capacity_ratio}`;
+      }
+
+      function renderDeployments() {
+        if (!state.deployments) return;
+        const grid = document.getElementById('appsGrid');
+        grid.innerHTML = state.deployments.applications.map(app => `
+          <div class="app-card">
+            <div>
+              <div class="app-header">
+                <div>
+                  <h3 class="app-title">${app.name}</h3>
+                  <div class="app-domain">${app.domain}</div>
+                </div>
+                <span class="badge-status ${app.status.toLowerCase()}">
+                  <span class="status-dot"></span> ${app.status}
+                </span>
+              </div>
+              <p class="app-desc">${app.description}</p>
+            </div>
+            <div>
+              <div class="app-meta">
+                <span><strong>Replicas:</strong> ${app.replicas}</span>
+                <span><strong>Env:</strong> ${app.environment}</span>
+              </div>
+              <div style="margin-top: 0.75rem; display: flex; gap: 0.5rem;">
+                <a href="${app.url}" target="_blank" rel="noopener" class="btn btn-primary" style="flex: 1; justify-content: center; text-decoration: none;">Launch App ↗</a>
+              </div>
+            </div>
+          </div>
+        `).join('');
+
+        // Render Stacks Table
+        const stacksTbody = document.getElementById('componentStacksTableBody');
+        stacksTbody.innerHTML = state.deployments.components.map(st => `
+          <tr>
+            <td><strong>${st.id.toUpperCase()}</strong></td>
+            <td><strong>${st.name}</strong></td>
+            <td><span class="brand-badge">${st.tier}</span></td>
+            <td><span class="badge-status running">${st.status}</span></td>
+            <td><span style="color: var(--accent-success-bright);">● ${st.health}</span></td>
+          </tr>
+        `).join('');
+      }
+
+      function renderInstances(summary) {
+        const pill = document.getElementById('instanceSummaryPill');
+        pill.innerHTML = `
+          <span class="badge-status running"><span class="status-dot"></span> ${summary.running_instances} Running</span>
+          <span class="badge-status stopped"><span class="status-dot"></span> ${summary.stopped_instances} Stopped</span>
+        `;
+
+        const tbody = document.getElementById('instancesTableBody');
+        tbody.innerHTML = state.instances.map(inst => {
+          const isRunning = inst.state === 'RUNNING';
+          const isProtected = inst.protected;
+          return `
+            <tr>
+              <td>
+                <strong>${inst.name}</strong>
+                ${isProtected ? '<span class="brand-badge" style="margin-left: 0.4rem;">Protected</span>' : ''}
+                <div style="font-size: 0.75rem; color: var(--text-muted);">${inst.description}</div>
+              </td>
+              <td><code>${inst.type}</code></td>
+              <td>${inst.compartment}</td>
+              <td>${inst.shape}</td>
+              <td><code>${inst.ip_address}</code></td>
+              <td>
+                <span class="badge-status ${isRunning ? 'running' : 'stopped'}">
+                  <span class="status-dot"></span> ${inst.state}
+                </span>
+              </td>
+              <td>${inst.uptime}</td>
+              <td>
+                <div class="action-btns">
+                  ${!isRunning ? `
+                    <button class="btn btn-success" onclick="controlInstance('${inst.id}', 'start')">▶ Start</button>
+                  ` : `
+                    <button class="btn btn-danger" ${isProtected ? 'disabled title="Protected instance cannot be stopped in demo mode"' : ''} onclick="controlInstance('${inst.id}', 'stop')">⏹ Stop</button>
+                    <button class="btn" onclick="controlInstance('${inst.id}', 'restart')">🔄 Restart</button>
+                  `}
+                </div>
+              </td>
+            </tr>
+          `;
+        }).join('');
+      }
+
+      async function controlInstance(id, action) {
+        try {
+          const res = await fetch(`/api/v1/instances/${id}/${action}`, { method: 'POST' });
+          const data = await res.json();
+          if (!res.ok) {
+            showToast(data.detail || `Failed to ${action} instance`, true);
+            return;
+          }
+          showToast(data.message || `Instance ${action} initiated`);
+          fetchInstances();
+        } catch (e) {
+          showToast(`Error connecting to control plane API`, true);
+        }
+      }
+
+      function renderCluster() {
+        if (!state.cluster) return;
+        // Node pools
+        const poolsDiv = document.getElementById('nodePoolsList');
+        poolsDiv.innerHTML = state.cluster.node_pools.map(p => `
+          <div style="display:flex; justify-content:space-between; border-bottom:1px solid var(--border-subtle); padding:0.4rem 0;">
+            <div><strong>${p.name}</strong> (${p.shape})</div>
+            <div>${p.current_nodes}/${p.desired_nodes} Nodes · <span style="color:var(--accent-success-bright);">Active</span></div>
+          </div>
+        `).join('');
+
+        // Namespaces
+        const nsDiv = document.getElementById('namespacesList');
+        nsDiv.innerHTML = state.cluster.namespaces.map(ns => `
+          <div style="display:flex; justify-content:space-between; border-bottom:1px solid var(--border-subtle); padding:0.4rem 0;">
+            <div><strong>${ns.name}</strong></div>
+            <div>${ns.pods_running}/${ns.pods_total} Pods Running</div>
+          </div>
+        `).join('');
+
+        // Nodes Table
+        const nodesTbody = document.getElementById('clusterNodesTableBody');
+        nodesTbody.innerHTML = state.nodes.map(n => `
+          <tr>
+            <td><strong>${n.name}</strong></td>
+            <td>${n.pool}</td>
+            <td><span class="badge-status running"><span class="status-dot"></span> ${n.status}</span></td>
+            <td><code>${n.ip}</code></td>
+            <td>
+              <div style="display:flex; align-items:center; gap:0.5rem;">
+                <div style="flex:1; background:var(--bg-surface-elevated); height:6px; border-radius:3px; overflow:hidden;">
+                  <div style="width:${n.cpu_usage_pct}%; background:var(--brand-primary); height:100%;"></div>
+                </div>
+                <span>${n.cpu_usage_pct}%</span>
+              </div>
+            </td>
+            <td>
+              <div style="display:flex; align-items:center; gap:0.5rem;">
+                <div style="flex:1; background:var(--bg-surface-elevated); height:6px; border-radius:3px; overflow:hidden;">
+                  <div style="width:${n.mem_usage_pct}%; background:var(--brand-accent); height:100%;"></div>
+                </div>
+                <span>${n.mem_usage_pct}%</span>
+              </div>
+            </td>
+            <td>${n.pods} pods</td>
+          </tr>
+        `).join('');
+      }
+
+      function refreshAll() {
+        fetchDeployments();
+        fetchMetrics();
+        fetchInstances();
+        fetchCluster();
+      }
+
+      // Initial Load & Auto-Refresh Interval
+      refreshAll();
+      setInterval(refreshAll, 12000);
     </script>
-</body>
+  </body>
 </html>
